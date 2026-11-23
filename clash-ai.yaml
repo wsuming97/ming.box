@@ -1,8 +1,8 @@
 # ==============================================================
-# Clash Meta - AI 专用配置 v4.0（模板版）
+# Clash Meta - AI 专用配置 v4.1（模板版）
 # 节点通过 proxy-providers 动态拉取，无需手动编辑节点信息
 # 使用方法：将 proxy-providers 中的 URL 替换为你的订阅链接即可
-# 作者：wsuming97  更新：2026-06-03
+# 作者：wsuming97  更新：2026-11-23
 # ==============================================================
 
 port: 7890
@@ -15,6 +15,18 @@ dns:
   enable: true
   enhanced-mode: fake-ip
   ipv6: false                    # ← 关闭 IPv6 防泄露（对齐 iOS 三端配置）
+  # 微信内嵌视频、公众号和小程序会访问多个腾讯 CDN。返回真实 IP 可避免
+  # Fake-IP 与客户端风控、QUIC/视频连接发生兼容问题；其他域名仍使用 Fake-IP。
+  fake-ip-filter-mode: blacklist
+  fake-ip-filter:
+    - "+.weixin.qq.com"
+    - "+.wechat.com"
+    - "+.wechatapp.com"
+    - "+.weixin.com"
+    - "+.qpic.cn"
+    - "+.gtimg.com"
+    - "+.qq.com"
+    - "+.tencent.com"
   nameserver:
     - https://120.53.53.53/dns-query
     - https://223.5.5.5/dns-query
@@ -272,15 +284,31 @@ proxy-groups:
 
 # ═══════════════════════════════════════════════════════════════
 # 规则（从上到下，先匹配先生效）
-# ① REJECT → ② 交易所 → ③ AI 本地精确规则 → ④ AI 远程规则集
-# → ⑤ 流媒体 → ⑥ Google → ⑦ 国内直连 → ⑧ 社交/工具
-# → ⑨ IP 规则 → ⑩ NTP 代理 → ⑪ 兜底
+# ① REJECT → ② 微信/腾讯直连 → ③ 交易所 → ④ AI 本地精确规则
+# → ⑤ AI 远程规则集 → ⑥ 流媒体 → ⑦ Google → ⑧ 国内直连
+# → ⑨ 社交/工具 → ⑩ IP 规则 → ⑪ NTP 代理 → ⑫ 兜底
 # ═══════════════════════════════════════════════════════════════
 rules:
   # ──────── ① REJECT：WebRTC / STUN 防泄露 ────────
   - DOMAIN-KEYWORD,stun,REJECT
 
-  # ──────── ② 交易所：本地精确域名规则 ────────
+  # ──────── ② 微信 / 腾讯：强制直连 ────────
+  # Windows 新版微信的主进程和内嵌视频/小程序进程名称不同，均需覆盖。
+  # 进程规则优先避免未收录的视频 CDN 落入“漏网之鱼”代理节点；
+  # 域名规则同时覆盖进程识别不可用的平台和微信网页内容。
+  - PROCESS-NAME,Weixin.exe,DIRECT
+  - PROCESS-NAME,WeChat.exe,DIRECT
+  - PROCESS-NAME,WeChatAppEx.exe,DIRECT
+  - DOMAIN-SUFFIX,weixin.qq.com,DIRECT
+  - DOMAIN-SUFFIX,wechat.com,DIRECT
+  - DOMAIN-SUFFIX,wechatapp.com,DIRECT
+  - DOMAIN-SUFFIX,weixin.com,DIRECT
+  - DOMAIN-SUFFIX,qpic.cn,DIRECT
+  - DOMAIN-SUFFIX,gtimg.com,DIRECT
+  - DOMAIN-SUFFIX,qq.com,DIRECT
+  - DOMAIN-SUFFIX,tencent.com,DIRECT
+
+  # ──────── ③ 交易所：本地精确域名规则 ────────
   # 币安 (Binance)
   - DOMAIN-SUFFIX,binance.com,交易所
   - DOMAIN-SUFFIX,bnappcdn.com,交易所
@@ -328,7 +356,7 @@ rules:
   - DOMAIN-SUFFIX,bitget.co,交易所
   - DOMAIN-SUFFIX,bitkeep.com,交易所
 
-  # ──────── ③ AI 服务：本地精确域名规则（不依赖远程下载）────────
+  # ──────── ④ AI 服务：本地精确域名规则（不依赖远程下载）────────
 
   # Claude（根据 ip.net.coffee/claude/site.html 权威文档）
   - DOMAIN-SUFFIX,anthropic.com,🤖 AI 服务
@@ -407,34 +435,34 @@ rules:
   - DOMAIN-SUFFIX,cohere.com,🤖 AI 服务
   - DOMAIN-SUFFIX,cohere.ai,🤖 AI 服务
 
-  # ──────── ④ AI 远程规则集（补充本地未覆盖的域名）────────
+  # ──────── ⑤ AI 远程规则集（补充本地未覆盖的域名）────────
   - RULE-SET,category-ai-!cn,🤖 AI 服务
   - RULE-SET,openai,🤖 AI 服务
 
-  # ──────── ⑤ 流媒体 ────────
+  # ──────── ⑥ 流媒体 ────────
   - RULE-SET,youtube,📹 油管视频
   - RULE-SET,tiktok,🎵 TikTok
 
-  # ──────── ⑥ Google 服务（在 AI 之后，避免 Gemini 被抢）────────
+  # ──────── ⑦ Google 服务（在 AI 之后，避免 Gemini 被抢）────────
   - RULE-SET,google,🔍 谷歌服务
 
-  # ──────── ⑦ 国内直连 ────────
+  # ──────── ⑧ 国内直连 ────────
   - RULE-SET,geolocation-cn,🔒 国内服务
   - RULE-SET,cn-domains,🔒 国内服务
 
-  # ──────── ⑧ 社交 / 工具 ────────
+  # ──────── ⑨ 社交 / 工具 ────────
   - RULE-SET,telegram,📲 电报消息
   - RULE-SET,twitter,🐦 推特消息
   - RULE-SET,github,🐱 Github
   - RULE-SET,gitlab,🐱 Github
 
-  # ──────── ⑨ IP 规则 ────────
+  # ──────── ⑩ IP 规则 ────────
   - RULE-SET,google-ip,🔍 谷歌服务,no-resolve
   - RULE-SET,private,🏠 私有网络,no-resolve
   - RULE-SET,cn,🔒 国内服务,no-resolve
   - RULE-SET,telegram-ip,📲 电报消息,no-resolve
 
-  # ──────── ⑩ NTP 走代理（防时区泄露触发 AI 风控）────────
+  # ──────── ⑪ NTP 走代理（防时区泄露触发 AI 风控）────────
   - DOMAIN-SUFFIX,time.apple.com,🚀 节点选择
   - DOMAIN-SUFFIX,time.google.com,🚀 节点选择
   - DOMAIN-SUFFIX,time.windows.com,🚀 节点选择
@@ -442,7 +470,7 @@ rules:
   - DOMAIN-SUFFIX,ntp.org,🚀 节点选择
   - DOMAIN-SUFFIX,time.cloudflare.com,🚀 节点选择
 
-  # ──────── ⑪ 兜底 ────────
+  # ──────── ⑫ 兜底 ────────
   - MATCH,🐟 漏网之鱼
 
 
