@@ -33,6 +33,27 @@ DOMAIN-SUFFIX,bybit.biz
 DOMAIN-SUFFIX,bybit-japan.com
 DOMAIN-SUFFIX,bybit.exchange
 DOMAIN-SUFFIX,bybit-prod.com
+DOMAIN-SUFFIX,bybdc6.com
+DOMAIN-SUFFIX,bycbe.com
+DOMAIN-SUFFIX,bymj.io
+DOMAIN-SUFFIX,bybit.cloud
+DOMAIN-SUFFIX,bybit.eu
+DOMAIN-SUFFIX,bybit.kz
+DOMAIN-SUFFIX,bybit.nl
+DOMAIN-SUFFIX,bybit-tr.com
+DOMAIN-SUFFIX,bybit.com.tr
+DOMAIN-SUFFIX,bybit.ae
+DOMAIN-SUFFIX,bybit.ge
+DOMAIN-SUFFIX,wsot2022.com
+DOMAIN-SUFFIX,ffbbbdc6d3c353211fe2ba39c9f744cd.com
+DOMAIN-SUFFIX,ffe390afd658c19dcbf707e0597b846d.de
+DOMAIN-SUFFIX,bitverse.zone
+DOMAIN,bybit-exchange.github.io
+DOMAIN,bybit.ada.support
+
+# ====== 登录验证码 / 风控防漏 ======
+DOMAIN-SUFFIX,geetest.com
+DOMAIN-SUFFIX,geevisit.com
 
 # ====== Binance（币安）======
 DOMAIN-SUFFIX,binance.com
@@ -48,6 +69,28 @@ DOMAIN-SUFFIX,binance.net
 DOMAIN-SUFFIX,binance.org
 DOMAIN-SUFFIX,binance.vision
 DOMAIN-SUFFIX,binance.us
+DOMAIN-SUFFIX,binance.cc
+DOMAIN-SUFFIX,binance.im
+DOMAIN-SUFFIX,binanceapi.com
+DOMAIN-SUFFIX,binancefuture.com
+DOMAIN-SUFFIX,binanceru.net
+DOMAIN-SUFFIX,bmwweb.solutions
+DOMAIN-SUFFIX,bnappweb.black
+DOMAIN-SUFFIX,bnappzh.co
+DOMAIN-SUFFIX,bnappzh.com
+DOMAIN-SUFFIX,bnappzh.mobi
+DOMAIN-SUFFIX,bnbchain.org
+DOMAIN-SUFFIX,bnbzh.ac
+DOMAIN-SUFFIX,bntrace.com
+DOMAIN-SUFFIX,bsappapi.cc
+DOMAIN-SUFFIX,bsappapi.com
+DOMAIN-SUFFIX,bscdnweb.com
+DOMAIN-SUFFIX,nftstatic.com
+DOMAIN-SUFFIX,saasexch.cc
+DOMAIN-SUFFIX,saasexch.co
+DOMAIN-SUFFIX,saasexch.com
+DOMAIN-SUFFIX,saasexch.info
+DOMAIN-SUFFIX,saasexch.io
 
 # ====== OKX（欧易）======
 DOMAIN-SUFFIX,okx.com
@@ -56,6 +99,12 @@ DOMAIN-SUFFIX,okx-cdn.com
 DOMAIN-SUFFIX,okx-dns.com
 DOMAIN-SUFFIX,okex.co
 DOMAIN-SUFFIX,okex.net
+DOMAIN-SUFFIX,okx-dns1.com
+DOMAIN-SUFFIX,okx-dns2.com
+DOMAIN-SUFFIX,okx.ac
+DOMAIN-SUFFIX,okx.cab
+DOMAIN-SUFFIX,okx.com.cdn.cloudflare.net
+DOMAIN-SUFFIX,xlayer.tech
 
 # ====== Coinbase ======
 DOMAIN-SUFFIX,coinbase.com

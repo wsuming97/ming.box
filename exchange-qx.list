@@ -34,6 +34,27 @@ HOST-SUFFIX,bybit.biz,交易所
 HOST-SUFFIX,bybit-japan.com,交易所
 HOST-SUFFIX,bybit.exchange,交易所
 HOST-SUFFIX,bybit-prod.com,交易所
+HOST-SUFFIX,bybdc6.com,交易所
+HOST-SUFFIX,bycbe.com,交易所
+HOST-SUFFIX,bymj.io,交易所
+HOST-SUFFIX,bybit.cloud,交易所
+HOST-SUFFIX,bybit.eu,交易所
+HOST-SUFFIX,bybit.kz,交易所
+HOST-SUFFIX,bybit.nl,交易所
+HOST-SUFFIX,bybit-tr.com,交易所
+HOST-SUFFIX,bybit.com.tr,交易所
+HOST-SUFFIX,bybit.ae,交易所
+HOST-SUFFIX,bybit.ge,交易所
+HOST-SUFFIX,wsot2022.com,交易所
+HOST-SUFFIX,ffbbbdc6d3c353211fe2ba39c9f744cd.com,交易所
+HOST-SUFFIX,ffe390afd658c19dcbf707e0597b846d.de,交易所
+HOST-SUFFIX,bitverse.zone,交易所
+HOST,bybit-exchange.github.io,交易所
+HOST,bybit.ada.support,交易所
+
+# ====== 登录验证码 / 风控防漏（抢在 China.list 之前）======
+HOST-SUFFIX,geetest.com,交易所
+HOST-SUFFIX,geevisit.com,交易所
 
 # ====== Binance（币安）======
 HOST-SUFFIX,binance.com,交易所
@@ -49,6 +70,28 @@ HOST-SUFFIX,binance.net,交易所
 HOST-SUFFIX,binance.org,交易所
 HOST-SUFFIX,binance.vision,交易所
 HOST-SUFFIX,binance.us,交易所
+HOST-SUFFIX,binance.cc,交易所
+HOST-SUFFIX,binance.im,交易所
+HOST-SUFFIX,binanceapi.com,交易所
+HOST-SUFFIX,binancefuture.com,交易所
+HOST-SUFFIX,binanceru.net,交易所
+HOST-SUFFIX,bmwweb.solutions,交易所
+HOST-SUFFIX,bnappweb.black,交易所
+HOST-SUFFIX,bnappzh.co,交易所
+HOST-SUFFIX,bnappzh.com,交易所
+HOST-SUFFIX,bnappzh.mobi,交易所
+HOST-SUFFIX,bnbchain.org,交易所
+HOST-SUFFIX,bnbzh.ac,交易所
+HOST-SUFFIX,bntrace.com,交易所
+HOST-SUFFIX,bsappapi.cc,交易所
+HOST-SUFFIX,bsappapi.com,交易所
+HOST-SUFFIX,bscdnweb.com,交易所
+HOST-SUFFIX,nftstatic.com,交易所
+HOST-SUFFIX,saasexch.cc,交易所
+HOST-SUFFIX,saasexch.co,交易所
+HOST-SUFFIX,saasexch.com,交易所
+HOST-SUFFIX,saasexch.info,交易所
+HOST-SUFFIX,saasexch.io,交易所
 
 # ====== OKX（欧易）======
 HOST-SUFFIX,okx.com,交易所
@@ -57,6 +100,12 @@ HOST-SUFFIX,okx-cdn.com,交易所
 HOST-SUFFIX,okx-dns.com,交易所
 HOST-SUFFIX,okex.co,交易所
 HOST-SUFFIX,okex.net,交易所
+HOST-SUFFIX,okx-dns1.com,交易所
+HOST-SUFFIX,okx-dns2.com,交易所
+HOST-SUFFIX,okx.ac,交易所
+HOST-SUFFIX,okx.cab,交易所
+HOST-SUFFIX,okx.com.cdn.cloudflare.net,交易所
+HOST-SUFFIX,xlayer.tech,交易所
 
 # ====== Coinbase ======
 HOST-SUFFIX,coinbase.com,交易所
