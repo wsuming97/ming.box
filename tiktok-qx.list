@@ -1,0 +1,28 @@
+# ═══════════════════════════════════════════════════════════════
+# Quantumult X TikTok 防卡顿补充域名规则集
+# 补全 blackmatrix7/TikTok.list 缺失的海外 CDN / 静态资源 / 直播域名
+# 并于 China.list 之前抢回 byteintl.net，防止被误伤直连
+# 格式规范：TYPE,PATTERN,POLICY
+# ═══════════════════════════════════════════════════════════════
+
+# ====== 字节海外基建（抢在 China.list 之前）======
+host-suffix, byteintl.net, 🎵 TikTok
+host-suffix, byteintl.com, 🎵 TikTok
+host-suffix, byteoversea.net, 🎵 TikTok
+
+# ====== 静态资源 / 直播 / 美欧及海外 CDN ======
+host-suffix, ttwstatic.com, 🎵 TikTok
+host-suffix, ttlivecdn.com, 🎵 TikTok
+host-suffix, ttcdn-us.com, 🎵 TikTok
+host-suffix, ttoverseaus.net, 🎵 TikTok
+host-suffix, byteeffecttos-g.com, 🎵 TikTok
+host-suffix, bytefcdn-oversea.com, 🎵 TikTok
+host-suffix, bytefcdn-ttpeu.com, 🎵 TikTok
+host-suffix, tiktokcdn-eu.com, 🎵 TikTok
+host-suffix, tiktokeu-cdn.com, 🎵 TikTok
+host-suffix, tiktokrow-cdn.com, 🎵 TikTok
+host-suffix, tiktokv.eu, 🎵 TikTok
+host-suffix, tiktokw.us, 🎵 TikTok
+host-suffix, tiktokw.eu, 🎵 TikTok
+host-suffix, tiktokvapp.com, 🎵 TikTok
+host-suffix, tiktokstaticb.com, 🎵 TikTok

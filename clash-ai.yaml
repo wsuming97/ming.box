@@ -1,8 +1,10 @@
 # ==============================================================
-# Clash Meta - AI 专用配置 v4.1（模板版）
+# Clash Meta (Mihomo) - AI 专用配置 v4.2（模板版）
+# 兼容 Clash Mi（iOS/Android/macOS/Windows）+ 桌面端 Clash Verge
 # 节点通过 proxy-providers 动态拉取，无需手动编辑节点信息
 # 使用方法：将 proxy-providers 中的 URL 替换为你的订阅链接即可
-# 作者：wsuming97  更新：2026-11-23
+# 作者：wsuming97  更新：2026-12-09
+# 特性：兼容 Clash Mi 移动端 + 交易所/极验/IP探测防漏同步
 # ==============================================================
 
 port: 7890
@@ -10,6 +12,21 @@ socks-port: 7891
 allow-lan: false
 mode: rule
 log-level: info
+
+profile:
+  store-selected: true
+  store-fake-ip: true
+
+# ────── 虚拟网卡（TUN）模板（默认注释，避免桌面端无管理员权限时启动报错）──────
+# Clash Mi 移动端请在「核心设置 → TUN」开启覆写并启用；桌面端如需 TUN 可取消下方注释
+# tun:
+#   enable: true
+#   stack: gvisor
+#   auto-route: true
+#   strict-route: true
+#   dns-hijack:
+#     - "any:53"
+#     - "tcp://any:53"
 
 dns:
   enable: true
@@ -27,6 +44,9 @@ dns:
     - "+.gtimg.com"
     - "+.qq.com"
     - "+.tencent.com"
+  default-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
   nameserver:
     - https://120.53.53.53/dns-query
     - https://223.5.5.5/dns-query
@@ -56,14 +76,17 @@ dns:
     "+.twitter.com,+.twimg.com,+.x.com,+.tiktok.com,+.tiktokv.com,+.byteoversea.com":
       - https://dns.cloudflare.com/dns-query
       - https://dns.google/dns-query
-    # ====== 交易所域名强制走海外 DNS（防污染）======
-    "+.binance.com,+.bnbstatic.com,+.binancecnt.com,+.bnappcdn.com":
+    # ====== 交易所域名与风控验证码强制走海外 DNS（防污染）======
+    "+.binance.com,+.bnbstatic.com,+.binancecnt.com,+.bnappcdn.com,+.binance.cc,+.binance.im,+.binanceapi.com,+.binancefuture.com,+.binanceru.net,+.bmwweb.solutions,+.bnappweb.black,+.bnappzh.co,+.bnappzh.com,+.bnappzh.mobi,+.bnbchain.org,+.bnbzh.ac,+.bntrace.com,+.bsappapi.cc,+.bsappapi.com,+.bscdnweb.com,+.nftstatic.com,+.saasexch.cc,+.saasexch.co,+.saasexch.com,+.saasexch.info,+.saasexch.io":
       - https://dns.cloudflare.com/dns-query
       - https://dns.google/dns-query
-    "+.okx.com,+.okex.com,+.okx-cdn.com":
+    "+.okx.com,+.okex.com,+.okx-cdn.com,+.okx-dns.com,+.okx-dns1.com,+.okx-dns2.com,+.okx.ac,+.okx.cab,+.okx.com.cdn.cloudflare.net,+.xlayer.tech":
       - https://dns.cloudflare.com/dns-query
       - https://dns.google/dns-query
-    "+.bybit.com,+.bytick.com,+.bybitglobal.com,+.bycsi.com,+.byapis.com":
+    "+.bybit.com,+.bybit.co,+.bybit.net,+.bybit.org,+.byapps.net,+.bytick.com,+.bybitglobal.com,+.bycsi.com,+.byapis.com,+.byhkbit.com,+.b26.io,+.byd3c3.com,+.byabcde.com,+.bybit-asia.com,+.bybit-global.com,+.bybit.im,+.bybit.biz,+.bybit-japan.com,+.bybit.exchange,+.bybit-prod.com,+.bybdc6.com,+.bycbe.com,+.bymj.io,+.bybit.cloud,+.bybit.eu,+.bybit.kz,+.bybit.nl,+.bybit-tr.com,+.bybit.com.tr,+.bybit.ae,+.bybit.ge,+.wsot2022.com,+.ffbbbdc6d3c353211fe2ba39c9f744cd.com,+.ffe390afd658c19dcbf707e0597b846d.de,+.bitverse.zone,bybit-exchange.github.io,bybit.ada.support":
+      - https://dns.cloudflare.com/dns-query
+      - https://dns.google/dns-query
+    "+.geetest.com,+.geevisit.com":
       - https://dns.cloudflare.com/dns-query
       - https://dns.google/dns-query
     "+.coinbase.com,+.coinbasecloud.net":
@@ -308,7 +331,60 @@ rules:
   - DOMAIN-SUFFIX,qq.com,DIRECT
   - DOMAIN-SUFFIX,tencent.com,DIRECT
 
-  # ──────── ③ 交易所：本地精确域名规则 ────────
+  # ──────── ③ 交易所：本地精确规则加固（关键字 + 域名 + 极验 + IP 防漏）────────
+  # 关键字全匹配（防止新型动态域名漏网）
+  - DOMAIN-KEYWORD,bybit,交易所
+  - DOMAIN-KEYWORD,byapps,交易所
+  - DOMAIN-KEYWORD,bytick,交易所
+  - DOMAIN-KEYWORD,bycsi,交易所
+  - DOMAIN-KEYWORD,byapis,交易所
+  - DOMAIN-KEYWORD,binance,交易所
+  - DOMAIN-KEYWORD,okx,交易所
+  - DOMAIN-KEYWORD,okex,交易所
+
+  # Bybit 全系域名（含备用/区域/遥测/客服）
+  - DOMAIN-SUFFIX,bybit.com,交易所
+  - DOMAIN-SUFFIX,bybit.co,交易所
+  - DOMAIN-SUFFIX,bybit.net,交易所
+  - DOMAIN-SUFFIX,bybit.org,交易所
+  - DOMAIN-SUFFIX,byapps.net,交易所
+  - DOMAIN-SUFFIX,bytick.com,交易所
+  - DOMAIN-SUFFIX,bybitglobal.com,交易所
+  - DOMAIN-SUFFIX,bycsi.com,交易所
+  - DOMAIN-SUFFIX,byapis.com,交易所
+  - DOMAIN-SUFFIX,byhkbit.com,交易所
+  - DOMAIN-SUFFIX,b26.io,交易所
+  - DOMAIN-SUFFIX,byd3c3.com,交易所
+  - DOMAIN-SUFFIX,byabcde.com,交易所
+  - DOMAIN-SUFFIX,bybit-asia.com,交易所
+  - DOMAIN-SUFFIX,bybit-global.com,交易所
+  - DOMAIN-SUFFIX,bybit.im,交易所
+  - DOMAIN-SUFFIX,bybit.biz,交易所
+  - DOMAIN-SUFFIX,bybit-japan.com,交易所
+  - DOMAIN-SUFFIX,bybit.exchange,交易所
+  - DOMAIN-SUFFIX,bybit-prod.com,交易所
+  - DOMAIN-SUFFIX,bybdc6.com,交易所
+  - DOMAIN-SUFFIX,bycbe.com,交易所
+  - DOMAIN-SUFFIX,bymj.io,交易所
+  - DOMAIN-SUFFIX,bybit.cloud,交易所
+  - DOMAIN-SUFFIX,bybit.eu,交易所
+  - DOMAIN-SUFFIX,bybit.kz,交易所
+  - DOMAIN-SUFFIX,bybit.nl,交易所
+  - DOMAIN-SUFFIX,bybit-tr.com,交易所
+  - DOMAIN-SUFFIX,bybit.com.tr,交易所
+  - DOMAIN-SUFFIX,bybit.ae,交易所
+  - DOMAIN-SUFFIX,bybit.ge,交易所
+  - DOMAIN-SUFFIX,wsot2022.com,交易所
+  - DOMAIN-SUFFIX,ffbbbdc6d3c353211fe2ba39c9f744cd.com,交易所
+  - DOMAIN-SUFFIX,ffe390afd658c19dcbf707e0597b846d.de,交易所
+  - DOMAIN-SUFFIX,bitverse.zone,交易所
+  - DOMAIN,bybit-exchange.github.io,交易所
+  - DOMAIN,bybit.ada.support,交易所
+
+  # 登录验证码 / 风控防漏（抢在国内规则之前）
+  - DOMAIN-SUFFIX,geetest.com,交易所
+  - DOMAIN-SUFFIX,geevisit.com,交易所
+
   # 币安 (Binance)
   - DOMAIN-SUFFIX,binance.com,交易所
   - DOMAIN-SUFFIX,bnappcdn.com,交易所
@@ -323,7 +399,29 @@ rules:
   - DOMAIN-SUFFIX,binance.org,交易所
   - DOMAIN-SUFFIX,binance.vision,交易所
   - DOMAIN-SUFFIX,binance.us,交易所
-  
+  - DOMAIN-SUFFIX,binance.cc,交易所
+  - DOMAIN-SUFFIX,binance.im,交易所
+  - DOMAIN-SUFFIX,binanceapi.com,交易所
+  - DOMAIN-SUFFIX,binancefuture.com,交易所
+  - DOMAIN-SUFFIX,binanceru.net,交易所
+  - DOMAIN-SUFFIX,bmwweb.solutions,交易所
+  - DOMAIN-SUFFIX,bnappweb.black,交易所
+  - DOMAIN-SUFFIX,bnappzh.co,交易所
+  - DOMAIN-SUFFIX,bnappzh.com,交易所
+  - DOMAIN-SUFFIX,bnappzh.mobi,交易所
+  - DOMAIN-SUFFIX,bnbchain.org,交易所
+  - DOMAIN-SUFFIX,bnbzh.ac,交易所
+  - DOMAIN-SUFFIX,bntrace.com,交易所
+  - DOMAIN-SUFFIX,bsappapi.cc,交易所
+  - DOMAIN-SUFFIX,bsappapi.com,交易所
+  - DOMAIN-SUFFIX,bscdnweb.com,交易所
+  - DOMAIN-SUFFIX,nftstatic.com,交易所
+  - DOMAIN-SUFFIX,saasexch.cc,交易所
+  - DOMAIN-SUFFIX,saasexch.co,交易所
+  - DOMAIN-SUFFIX,saasexch.com,交易所
+  - DOMAIN-SUFFIX,saasexch.info,交易所
+  - DOMAIN-SUFFIX,saasexch.io,交易所
+
   # 欧易 (OKX)
   - DOMAIN-SUFFIX,okx.com,交易所
   - DOMAIN-SUFFIX,okex.com,交易所
@@ -331,19 +429,13 @@ rules:
   - DOMAIN-SUFFIX,okx-dns.com,交易所
   - DOMAIN-SUFFIX,okex.co,交易所
   - DOMAIN-SUFFIX,okex.net,交易所
-  
-  # Bybit
-  - DOMAIN-SUFFIX,bybit.com,交易所
-  - DOMAIN-SUFFIX,bybit.co,交易所
-  - DOMAIN-SUFFIX,bybit.net,交易所
-  - DOMAIN-SUFFIX,byapps.net,交易所
-  - DOMAIN-SUFFIX,bytick.com,交易所
-  - DOMAIN-SUFFIX,bybitglobal.com,交易所
-  - DOMAIN-SUFFIX,bycsi.com,交易所
-  - DOMAIN-SUFFIX,byapis.com,交易所
-  - DOMAIN-SUFFIX,byhkbit.com,交易所
-  - DOMAIN-SUFFIX,b26.io,交易所
-  
+  - DOMAIN-SUFFIX,okx-dns1.com,交易所
+  - DOMAIN-SUFFIX,okx-dns2.com,交易所
+  - DOMAIN-SUFFIX,okx.ac,交易所
+  - DOMAIN-SUFFIX,okx.cab,交易所
+  - DOMAIN-SUFFIX,okx.com.cdn.cloudflare.net,交易所
+  - DOMAIN-SUFFIX,xlayer.tech,交易所
+
   # Coinbase
   - DOMAIN-SUFFIX,coinbase.com,交易所
   - DOMAIN-SUFFIX,coinbase.co,交易所
@@ -355,6 +447,18 @@ rules:
   - DOMAIN-SUFFIX,bitget.net,交易所
   - DOMAIN-SUFFIX,bitget.co,交易所
   - DOMAIN-SUFFIX,bitkeep.com,交易所
+
+  # IP 探测服务防漏（防止 App 探测出真实直连 IP）
+  - DOMAIN-SUFFIX,ipify.org,交易所
+  - DOMAIN-SUFFIX,ip-api.com,交易所
+  - DOMAIN-SUFFIX,ip.sb,交易所
+  - DOMAIN-SUFFIX,ipinfo.io,交易所
+  - DOMAIN-SUFFIX,icanhazip.com,交易所
+  - DOMAIN-SUFFIX,ifconfig.co,交易所
+  - DOMAIN-SUFFIX,ifconfig.me,交易所
+  - DOMAIN-SUFFIX,myip.la,交易所
+  - DOMAIN-SUFFIX,ident.me,交易所
+  - DOMAIN-SUFFIX,ipapi.co,交易所
 
   # ──────── ④ AI 服务：本地精确域名规则（不依赖远程下载）────────
 
@@ -590,7 +694,7 @@ rule-providers:
 # ═══════════════════════════════════════════════════════════════
 geodata-mode: true
 geo-auto-update: true
-geodata-loader: standard
+geodata-loader: memconservative   # 移动端/iOS 推荐 memconservative（防 50MB OOM）；桌面端亦兼容
 geo-update-interval: 24
 geox-url:
   asn: https://github.com/xishang0128/geoip/releases/download/latest/GeoLite2-ASN.mmdb
