@@ -280,17 +280,13 @@ proxy-groups:
       - sub1
       # - sub2
 
-  # ────── TikTok ──────
+  # ────── TikTok（排除香港/回国节点，避免地区封锁与错配）──────
   - name: 🎵 TikTok
     type: select
-    proxies:
-      - 🚀 节点选择
-      - ♻️ 自动选择
-      - DIRECT
-      - REJECT
     use:
       - sub1
       # - sub2
+    exclude-filter: "(?i)港|HK|Hong|中国|回国|CN"
 
   # ────── 兜底：未命中任何规则的流量 ──────
   - name: 🐟 漏网之鱼
@@ -545,6 +541,25 @@ rules:
 
   # ──────── ⑥ 流媒体 ────────
   - RULE-SET,youtube,📹 油管视频
+  # TikTok 补充 CDN/静态/直播域名（抢在 cn-domains 前保住 byteintl.net 并补全漏网 CDN）
+  - DOMAIN-SUFFIX,byteintl.net,🎵 TikTok
+  - DOMAIN-SUFFIX,byteintl.com,🎵 TikTok
+  - DOMAIN-SUFFIX,byteoversea.net,🎵 TikTok
+  - DOMAIN-SUFFIX,ttwstatic.com,🎵 TikTok
+  - DOMAIN-SUFFIX,ttlivecdn.com,🎵 TikTok
+  - DOMAIN-SUFFIX,ttcdn-us.com,🎵 TikTok
+  - DOMAIN-SUFFIX,ttoverseaus.net,🎵 TikTok
+  - DOMAIN-SUFFIX,byteeffecttos-g.com,🎵 TikTok
+  - DOMAIN-SUFFIX,bytefcdn-oversea.com,🎵 TikTok
+  - DOMAIN-SUFFIX,bytefcdn-ttpeu.com,🎵 TikTok
+  - DOMAIN-SUFFIX,tiktokcdn-eu.com,🎵 TikTok
+  - DOMAIN-SUFFIX,tiktokeu-cdn.com,🎵 TikTok
+  - DOMAIN-SUFFIX,tiktokrow-cdn.com,🎵 TikTok
+  - DOMAIN-SUFFIX,tiktokv.eu,🎵 TikTok
+  - DOMAIN-SUFFIX,tiktokw.us,🎵 TikTok
+  - DOMAIN-SUFFIX,tiktokw.eu,🎵 TikTok
+  - DOMAIN-SUFFIX,tiktokvapp.com,🎵 TikTok
+  - DOMAIN-SUFFIX,tiktokstaticb.com,🎵 TikTok
   - RULE-SET,tiktok,🎵 TikTok
 
   # ──────── ⑦ Google 服务（在 AI 之后，避免 Gemini 被抢）────────
