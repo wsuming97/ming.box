@@ -1,0 +1,23 @@
+# ═══════════════════════════════════════════════════════════════
+# TikTok 补充 CDN / 国际域名规则集（供 Shadowrocket / Loon 远程引用）
+# ═══════════════════════════════════════════════════════════════
+
+# ====== 海外 CDN / 静态资源 / 直播 / 国际 API 域名（18 条）======
+DOMAIN-SUFFIX,byteintl.net
+DOMAIN-SUFFIX,byteintl.com
+DOMAIN-SUFFIX,byteoversea.net
+DOMAIN-SUFFIX,ttwstatic.com
+DOMAIN-SUFFIX,ttlivecdn.com
+DOMAIN-SUFFIX,ttcdn-us.com
+DOMAIN-SUFFIX,ttoverseaus.net
+DOMAIN-SUFFIX,byteeffecttos-g.com
+DOMAIN-SUFFIX,bytefcdn-oversea.com
+DOMAIN-SUFFIX,bytefcdn-ttpeu.com
+DOMAIN-SUFFIX,tiktokcdn-eu.com
+DOMAIN-SUFFIX,tiktokeu-cdn.com
+DOMAIN-SUFFIX,tiktokrow-cdn.com
+DOMAIN-SUFFIX,tiktokv.eu
+DOMAIN-SUFFIX,tiktokw.us
+DOMAIN-SUFFIX,tiktokw.eu
+DOMAIN-SUFFIX,tiktokvapp.com
+DOMAIN-SUFFIX,tiktokstaticb.com
