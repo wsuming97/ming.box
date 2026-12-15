@@ -72,6 +72,9 @@ dns:
     "+.githubcopilot.com,+.copilot.microsoft.com":
       - https://1.1.1.1/dns-query
       - https://8.8.8.8/dns-query
+    "+.meta.ai,+.muse.ai,+.metaaivm.com,+.metaaiusercontent.com,+.ai.meta.com,+.aidemos.meta.com,+.llama.com,+.vibes.ai,+.auth.meta.com,+.accountscenter.meta.com":
+      - https://1.1.1.1/dns-query
+      - https://8.8.8.8/dns-query
     # ====== 社交与流媒体域名强制走海外 DNS（防污染）======
     "+.twitter.com,+.twimg.com,+.x.com,+.tiktok.com,+.tiktokv.com,+.byteoversea.com":
       - https://1.1.1.1/dns-query
@@ -514,6 +517,7 @@ rules:
   # 其他 AI（Grok/Perplexity/Cursor/Midjourney/Mistral/HuggingFace 等）
   - DOMAIN-SUFFIX,x.ai,🤖 AI 服务
   - DOMAIN-SUFFIX,grok.com,🤖 AI 服务
+  - DOMAIN-SUFFIX,grok.x.ai,🤖 AI 服务
   - DOMAIN-SUFFIX,perplexity.ai,🤖 AI 服务
   - DOMAIN-SUFFIX,midjourney.com,🤖 AI 服务
   - DOMAIN-SUFFIX,cursor.sh,🤖 AI 服务
@@ -531,6 +535,12 @@ rules:
   - DOMAIN-SUFFIX,muse.ai,🤖 AI 服务
   - DOMAIN-SUFFIX,metaaivm.com,🤖 AI 服务
   - DOMAIN-SUFFIX,metaaiusercontent.com,🤖 AI 服务
+  - DOMAIN-SUFFIX,auth.meta.com,🤖 AI 服务
+  - DOMAIN-SUFFIX,accountscenter.meta.com,🤖 AI 服务
+  - DOMAIN-SUFFIX,ai.meta.com,🤖 AI 服务
+  - DOMAIN-SUFFIX,aidemos.meta.com,🤖 AI 服务
+  - DOMAIN-SUFFIX,llama.com,🤖 AI 服务
+  - DOMAIN-SUFFIX,vibes.ai,🤖 AI 服务
   - DOMAIN-SUFFIX,llama.meta.com,🤖 AI 服务
   - DOMAIN-SUFFIX,v0.dev,🤖 AI 服务
   - DOMAIN-SUFFIX,replit.com,🤖 AI 服务
