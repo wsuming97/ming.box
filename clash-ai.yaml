@@ -528,6 +528,9 @@ rules:
   - DOMAIN-SUFFIX,hf.co,🤖 AI 服务
   - DOMAIN-SUFFIX,groq.com,🤖 AI 服务
   - DOMAIN-SUFFIX,meta.ai,🤖 AI 服务
+  - DOMAIN-SUFFIX,muse.ai,🤖 AI 服务
+  - DOMAIN-SUFFIX,metaaivm.com,🤖 AI 服务
+  - DOMAIN-SUFFIX,metaaiusercontent.com,🤖 AI 服务
   - DOMAIN-SUFFIX,llama.meta.com,🤖 AI 服务
   - DOMAIN-SUFFIX,v0.dev,🤖 AI 服务
   - DOMAIN-SUFFIX,replit.com,🤖 AI 服务
