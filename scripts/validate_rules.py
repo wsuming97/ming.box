@@ -869,7 +869,9 @@ def check_routing_test_cases(
     client_rules: Dict[str, List[Tuple[str, str, str]]],
     rep: Reporter,
 ) -> List[Tuple[str, str, str, str]]:
-    """Run positive, negative, and documented keyword-boundary tests across all 4 clients."""
+    """Run positive, negative, and documented keyword-boundary tests across 6 surfaces (4 inline + QX/Loon remote)."""
+    surfaces = ("qx", "sr", "loon", "clash", "qx_remote", "loon_remote")
+    surface_cli = {"qx": "qx", "sr": "sr", "loon": "loon", "clash": "clash", "qx_remote": "qx", "loon_remote": "loon"}
     ai_policies_by_cli = {
         cli: {ssot["policies"][c][cli] for c in GROUP_ORDER}
         for cli in ("qx", "loon", "sr", "clash")
@@ -951,8 +953,9 @@ def check_routing_test_cases(
     report_rows: List[Tuple[str, str, str, str]] = []
     for dom, exp, desc in cases:
         matched_summary = []
-        for cli in ("qx", "sr", "loon", "clash"):
-            hit = match_rule_list(dom, client_rules[cli])
+        for surf in surfaces:
+            cli = surface_cli[surf]
+            hit = match_rule_list(dom, client_rules[surf])
             hit_pol = hit[2] if hit else None
             hit_rule = f"{hit[0]},{hit[1]}" if hit else "NONE"
             all_ai_pols = ai_policies_by_cli[cli] | {cn_policy_by_cli[cli]}
@@ -969,13 +972,77 @@ def check_routing_test_cases(
                 expected_pol = ssot["policies"][exp][cli]
                 ok = hit_pol == expected_pol
             if not ok:
-                rep.err(f"Routing test FAILED [{cli}] {dom} ({desc}): expected={exp}, got=({hit_rule} -> {hit_pol})")
+                rep.err(f"Routing test FAILED [{surf}] {dom} ({desc}): expected={exp}, got=({hit_rule} -> {hit_pol})")
             matched_summary.append(hit_rule)
-        # Keep representative rule (identical across clients)
+        # Keep representative rule (identical across all 6 surfaces)
         report_rows.append((dom, exp, matched_summary[0], desc))
 
-    rep.note(f"Routing test engine passed: {len(cases)} cases × 4 clients = {len(cases) * 4} assertions.")
+    rep.note(f"Routing test engine passed: {len(cases)} cases × {len(surfaces)} surfaces = {len(cases) * len(surfaces)} assertions.")
     return report_rows
+
+
+def load_remote_ordered_rules(ssot: dict, rep: Reporter) -> Tuple[List[Tuple[str, str, str]], List[Tuple[str, str, str]]]:
+    """Load generated standalone QX and Loon remote rule files in their active config order."""
+    expected_base = "https://raw.githubusercontent.com/wsuming97/ming.box/main"
+    if ssot.get("repo_raw_base") != expected_base:
+        rep.err(f"SSOT repo_raw_base drifted from original repo: {ssot.get('repo_raw_base')}")
+
+    # Check active self-hosted remote URLs stay on original wsuming97/ming.box/main
+    for conf_name in ("quantumultx-ai.conf", "loon-ai.conf", "shadowrocket-ai.conf"):
+        text = (ROOT / conf_name).read_text(encoding="utf-8")
+        for ln, raw in enumerate(text.splitlines(), 1):
+            s = raw.strip()
+            if not s or s.startswith(("#", ";")):
+                continue
+            if "raw.githubusercontent.com/wsuming97/" in s and f"{expected_base}/" not in s:
+                rep.err(f"{conf_name}:{ln} self-hosted URL drifted from {expected_base}/: {s}")
+
+    qx_remote: List[Tuple[str, str, str]] = []
+    for slug in EXPECTED_AI_SLUGS:
+        p = ROOT / "rules" / "qx" / f"{slug}.list"
+        for raw in p.read_text(encoding="utf-8").splitlines():
+            s = raw.strip()
+            if not s or s.startswith("#"):
+                continue
+            parsed = parse_qx_rule_line(s)
+            if parsed:
+                qx_remote.append((parsed[0], parsed[1], parsed[2]))
+    for raw in (ROOT / "tiktok-qx.list").read_text(encoding="utf-8").splitlines():
+        s = raw.strip()
+        if not s or s.startswith("#"):
+            continue
+        parsed = parse_qx_rule_line(s)
+        if parsed:
+            qx_remote.append((parsed[0], parsed[1], parsed[2]))
+
+    loon_slug_policies = {
+        "ai-claude": "🧠 Claude",
+        "ai-openai": "🤖 OpenAI",
+        "ai-gemini": "💎 Gemini",
+        "ai-copilot": "🛠 Copilot",
+        "ai-other": "🔮 OtherAI",
+        "ai-cn": "DIRECT",
+    }
+    loon_remote: List[Tuple[str, str, str]] = []
+    for slug in EXPECTED_AI_SLUGS:
+        p = ROOT / "rules" / "list" / f"{slug}.list"
+        pol = loon_slug_policies[slug]
+        for raw in p.read_text(encoding="utf-8").splitlines():
+            s = raw.strip()
+            if not s or s.startswith("#"):
+                continue
+            parsed = parse_std_rule_line(s, has_policy=False)
+            if parsed:
+                loon_remote.append((parsed[0], parsed[1], pol))
+    for raw in (ROOT / "tiktok.list").read_text(encoding="utf-8").splitlines():
+        s = raw.strip()
+        if not s or s.startswith("#"):
+            continue
+        parsed = parse_std_rule_line(s, has_policy=False)
+        if parsed:
+            loon_remote.append((parsed[0], parsed[1], "🎵 TikTok"))
+
+    return qx_remote, loon_remote
 
 
 def check_exchange_unchanged(baseline_ref: str, rep: Reporter) -> None:
@@ -1038,7 +1105,21 @@ def check_secret_hygiene(rep: Reporter) -> None:
     clash_text = (ROOT / "clash-ai.yaml").read_text(encoding="utf-8")
     if "在此粘贴你的订阅链接1" not in clash_text:
         rep.err("clash-ai.yaml subscription placeholder unexpectedly altered!")
-    rep.note(f"Secret/subscription hygiene passed ({len(scan_targets)} files scanned).")
+
+    # Guard public docs & CI workflow against local Windows paths or continue-on-error
+    doc_ci_targets = [ROOT / "README.md", ROOT / ".github" / "workflows" / "ci.yml"]
+    report_candidate = ROOT / "docs" / "ai-rules-audit-report.md"
+    if report_candidate.is_file():
+        doc_ci_targets.append(report_candidate)
+    win_user_pat = re.compile(r"[Cc]:[/\\][Uu]sers[/\\]")
+    for p in doc_ci_targets:
+        t = p.read_text(encoding="utf-8")
+        if win_user_pat.search(t):
+            rep.err(f"Local Windows user path found in {p.relative_to(ROOT)}")
+        if p.name == "ci.yml" and "continue-on-error" in t:
+            rep.err("Forbidden continue-on-error detected in .github/workflows/ci.yml")
+
+    rep.note(f"Secret/subscription hygiene passed ({len(scan_targets) + len(doc_ci_targets)} files scanned).")
 
 
 def check_encoding_and_eol(rep: Reporter) -> None:
@@ -1183,9 +1264,9 @@ def generate_report(
         "# ming-box 统一 AI 规则源（SSOT）实施与验收审计报告",
         "",
         f"- **基线提交**：`{baseline_ref}`（本地保护分支 `backup/pre-ai-ssot` 与 `main` 均保留在 `{baseline_ref}`）",
-        "- **单一规则源**：[ai-ssot.json](file:///C:/Users/suming/.newmax/workspace/xiangfa/ming-box/rules/ai-ssot.json)",
-        "- **确定性生成器**：[generate_ai_rules.py](file:///C:/Users/suming/.newmax/workspace/xiangfa/ming-box/scripts/generate_ai_rules.py)",
-        "- **自动化校验脚本**：[validate_rules.py](file:///C:/Users/suming/.newmax/workspace/xiangfa/ming-box/scripts/validate_rules.py)",
+        "- **单一规则源**：[rules/ai-ssot.json](../rules/ai-ssot.json)",
+        "- **确定性生成器**：[scripts/generate_ai_rules.py](../scripts/generate_ai_rules.py)",
+        "- **自动化校验脚本**：[scripts/validate_rules.py](../scripts/validate_rules.py)",
         f"- **远程 `.mrs` 核查模式**：{'已在线拉取 MetaCubeX `.list` 源实证' if remote_checked else '离线模式（未拉取远程 `.list`）'}",
         f"- **静态验收结果**：{'✅ 全部通过（0 错误）' if not rep.errors else f'❌ 存在 {len(rep.errors)} 个错误'}",
         "",
@@ -1246,7 +1327,7 @@ def generate_report(
         "",
         "## 四、四端规则匹配正反例与边界测试结果",
         "",
-        f"共执行 **{len(test_rows)} 组用例 × 4 端 = {len(test_rows) * 4} 次断言**（模拟各端真实规则顺序与语法映射）。",
+        f"共执行 **{len(test_rows)} 组用例 × 6 执行面（4 端内联 + QX/Loon 远程清单） = {len(test_rows) * 6} 次断言**（模拟各端真实规则顺序与语法映射）。",
         "",
         "| 测试域名 | 预期 | 命中规则 | 说明 |",
         "| :--- | :--- | :--- | :--- |",
@@ -1410,9 +1491,17 @@ def main() -> int:
         rep,
     )
 
+    qx_remote, loon_remote = load_remote_ordered_rules(ssot, rep)
     test_rows = check_routing_test_cases(
         ssot,
-        {"qx": qx_ordered, "loon": loon_ordered, "sr": sr_ordered, "clash": clash_ordered},
+        {
+            "qx": qx_ordered,
+            "loon": loon_ordered,
+            "sr": sr_ordered,
+            "clash": clash_ordered,
+            "qx_remote": qx_remote,
+            "loon_remote": loon_remote,
+        },
         rep,
     )
 

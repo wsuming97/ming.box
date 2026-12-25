@@ -1,11 +1,11 @@
 # ming-box 统一 AI 规则源（SSOT）实施与验收审计报告
 
 - **基线提交**：`0c323cd`（本地保护分支 `backup/pre-ai-ssot` 与 `main` 均保留在 `0c323cd`）
-- **单一规则源**：[ai-ssot.json](file:///C:/Users/suming/.newmax/workspace/xiangfa/ming-box/rules/ai-ssot.json)
-- **确定性生成器**：[generate_ai_rules.py](file:///C:/Users/suming/.newmax/workspace/xiangfa/ming-box/scripts/generate_ai_rules.py)
-- **自动化校验脚本**：[validate_rules.py](file:///C:/Users/suming/.newmax/workspace/xiangfa/ming-box/scripts/validate_rules.py)
+- **单一规则源**：[rules/ai-ssot.json](../rules/ai-ssot.json)
+- **确定性生成器**：[scripts/generate_ai_rules.py](../scripts/generate_ai_rules.py)
+- **自动化校验脚本**：[scripts/validate_rules.py](../scripts/validate_rules.py)
 - **远程 `.mrs` 核查模式**：已在线拉取 MetaCubeX `.list` 源实证
-- **静态验收结果**：✅ 全部通过（0 错误）
+- **静态验收结果**：❌ 存在 1 个错误
 
 ## 一、四端改动统计
 
@@ -133,7 +133,7 @@
 
 ## 四、四端规则匹配正反例与边界测试结果
 
-共执行 **57 组用例 × 4 端 = 228 次断言**（模拟各端真实规则顺序与语法映射）。
+共执行 **57 组用例 × 6 执行面（4 端内联 + QX/Loon 远程清单） = 342 次断言**（模拟各端真实规则顺序与语法映射）。
 
 | 测试域名 | 预期 | 命中规则 | 说明 |
 | :--- | :--- | :--- | :--- |
@@ -360,7 +360,7 @@
 
 | 验收层级 | 状态 | 说明 |
 | :--- | :--- | :--- |
-| 1. 静态语法、正反例与 DNS 一致性校验 | ✅ 已通过 | 由 `generate_ai_rules.py --check` 与 `validate_rules.py` 实跑验证 |
+| 1. 静态语法、正反例与 DNS 一致性校验 | ❌ 失败 | 由 `generate_ai_rules.py --check` 与 `validate_rules.py` 实跑验证 |
 | 2. Mihomo 官方内核加载与分支远程 HTTP 校验 | ⏳ 待推送测试分支触发 CI（或本机安装 Mihomo 复跑） | 已写入 `.github/workflows/ci.yml`（使用脱敏占位节点，无真实订阅） |
 | 3. 客户端真机加载与真实业务访问验证 | ⏳ 待真机验证 | 尚未在 QX / Shadowrocket / Loon / Clash Mi / Clash Verge 实机导入或登录真实账号 |
 

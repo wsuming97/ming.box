@@ -40,7 +40,6 @@ jobs:
       - name: Verify Self-Hosted Remote Rule URLs via Isolated Local HTTP Server
         run: |
           python3 - <<'PY'
-          import functools
           import http.server
           import pathlib
           import re
@@ -49,8 +48,9 @@ jobs:
 
           root = pathlib.Path.cwd()
           raw_prefix = "https://raw.githubusercontent.com/wsuming97/ming.box/main/"
+          qx_types = {"host", "host-suffix", "host-keyword", "ip-cidr", "ip6-cidr"}
+          std_types = {"DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD", "IP-CIDR", "IP-CIDR6"}
 
-          handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(root))
           class QuietHandler(http.server.SimpleHTTPRequestHandler):
               def __init__(self, *args, **kwargs):
                   super().__init__(*args, directory=str(root), **kwargs)
@@ -91,8 +91,15 @@ jobs:
                           if l.strip() and not l.strip().startswith(("#", ";"))
                       ]
                       assert len(rule_lines) > 0, f"{rel} has no active rules"
+                      is_qx = rel.startswith("rules/qx/") or rel.endswith("-qx.list")
+                      for rl in rule_lines:
+                          parts = [p.strip() for p in rl.split(",")]
+                          if is_qx:
+                              assert parts[0].lower() in qx_types and len(parts) >= 3, f"{rel} bad QX rule: {rl}"
+                          else:
+                              assert parts[0].upper() in std_types and len(parts) >= 2, f"{rel} bad std rule: {rl}"
                       checked.add(rel)
-                      print(f"OK 200 {rel} ({len(rule_lines)} active rules)")
+                      print(f"OK 200 {rel} ({len(rule_lines)} active rules, syntax verified)")
           finally:
               server.shutdown()
               server.server_close()
