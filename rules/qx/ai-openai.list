@@ -1,0 +1,24 @@
+# ═══════════════════════════════════════════════════════════════
+# Quantumult X AI 规则集：ai-openai（由 scripts/generate_ai_rules.py 自动生成）
+# 单一规则源：rules/ai-ssot.json
+# 格式规范：TYPE, PATTERN, POLICY[, no-resolve]
+# ═══════════════════════════════════════════════════════════════
+
+# ====== OpenAI（ChatGPT / Codex / API） ======
+host-suffix, openai.com, 🤖 OpenAI
+host-suffix, chatgpt.com, 🤖 OpenAI
+host-suffix, chat.com, 🤖 OpenAI
+host-suffix, oaiusercontent.com, 🤖 OpenAI
+host-suffix, oaistatic.com, 🤖 OpenAI
+host-suffix, oaistatsig.com, 🤖 OpenAI
+host-suffix, openaimerge.com, 🤖 OpenAI
+host-suffix, chatgpt.livekit.cloud, 🤖 OpenAI
+host-suffix, host.livekit.cloud, 🤖 OpenAI
+host-suffix, turn.livekit.cloud, 🤖 OpenAI
+host, openaiapi-site.azureedge.net, 🤖 OpenAI
+host, openaicomproductionae4b.blob.core.windows.net, 🤖 OpenAI
+host, production-openaicom-storage.azureedge.net, 🤖 OpenAI
+host, openaicom.imgix.net, 🤖 OpenAI
+host, chat.openai.com.cdn.cloudflare.net, 🤖 OpenAI
+host, openai-api.arkoselabs.com, 🤖 OpenAI
+host, openaicom-api-bdcpf8c6d2e9atf6.z01.azurefd.net, 🤖 OpenAI

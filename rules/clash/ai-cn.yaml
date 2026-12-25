@@ -1,0 +1,17 @@
+# ═══════════════════════════════════════════════════════════════
+# Clash/Mihomo classical 规则集：ai-cn（自动生成）
+# 单一规则源：rules/ai-ssot.json
+# ═══════════════════════════════════════════════════════════════
+payload:
+  # 国产 AI 服务（直连）
+  - DOMAIN-SUFFIX,deepseek.com
+  - DOMAIN-SUFFIX,kimi.com
+  - DOMAIN-SUFFIX,moonshot.cn
+  - DOMAIN-SUFFIX,minimaxi.com
+  - DOMAIN-SUFFIX,tongyi.com
+  - DOMAIN-SUFFIX,qianwen.com
+  - DOMAIN-SUFFIX,doubao.com
+  - DOMAIN-SUFFIX,baichuan-ai.com
+  - DOMAIN-SUFFIX,bigmodel.cn
+  - DOMAIN-SUFFIX,zhipuai.cn
+  - DOMAIN-SUFFIX,chatglm.cn

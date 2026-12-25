@@ -1,0 +1,20 @@
+# ═══════════════════════════════════════════════════════════════
+# Quantumult X AI 规则集：ai-claude（由 scripts/generate_ai_rules.py 自动生成）
+# 单一规则源：rules/ai-ssot.json
+# 格式规范：TYPE, PATTERN, POLICY[, no-resolve]
+# ═══════════════════════════════════════════════════════════════
+
+# ====== Claude（Web / Claude Code / API / MCP Apps） ======
+host-suffix, anthropic.com, 🧠 Claude
+host-suffix, claude.ai, 🧠 Claude
+host-suffix, claude.com, 🧠 Claude
+host-suffix, clau.de, 🧠 Claude
+host-suffix, claude.co, 🧠 Claude
+host-suffix, claude.app, 🧠 Claude
+host-suffix, claudeusercontent.com, 🧠 Claude
+host-suffix, claudemcpclient.com, 🧠 Claude
+host-suffix, claudemcpcontent.com, 🧠 Claude
+host, anthropic.auth0.com, 🧠 Claude
+host, servd-anthropic-website.b-cdn.net, 🧠 Claude
+ip-cidr, 160.79.104.0/21, 🧠 Claude, no-resolve
+ip6-cidr, 2607:6bc0::/32, 🧠 Claude, no-resolve
