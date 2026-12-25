@@ -30,6 +30,8 @@ import json
 import re
 import subprocess
 import sys
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
@@ -717,11 +719,31 @@ def check_clash_files(ssot: dict, baseline_ref: str, rep: Reporter) -> Tuple[Set
     return ai_set, tiktok_set, ordered_local, data
 
 
+def _fetch_text_with_retry(url: str, timeout: int = 20, max_attempts: int = 4) -> str:
+    retryable_http = {429, 500, 502, 503, 504}
+    last_exc: Optional[Exception] = None
+    for attempt in range(1, max_attempts + 1):
+        try:
+            with urllib.request.urlopen(url, timeout=timeout) as resp:
+                return resp.read().decode("utf-8")
+        except urllib.error.HTTPError as exc:
+            last_exc = exc
+            if exc.code not in retryable_http or attempt == max_attempts:
+                raise
+        except (urllib.error.URLError, TimeoutError) as exc:
+            last_exc = exc
+            if attempt == max_attempts:
+                raise
+        time.sleep(1.5 * attempt)
+    assert last_exc is not None
+    raise last_exc
+
+
 def fetch_metacubex_sets(rep: Reporter) -> Dict[str, Tuple[Set[str], Set[str]]]:
     loaded: Dict[str, Tuple[Set[str], Set[str]]] = {}
     for name, url in METACUBEX_MRS_SOURCES.items():
         try:
-            txt = urllib.request.urlopen(url, timeout=20).read().decode("utf-8")
+            txt = _fetch_text_with_retry(url, timeout=20, max_attempts=4)
         except Exception as exc:
             rep.err(f"Failed to fetch MetaCubeX source '{name}' ({url}): {exc}")
             continue
