@@ -1,0 +1,19 @@
+# ═══════════════════════════════════════════════════════════════
+# AI 规则集：ai-claude（供 Shadowrocket / Loon 使用，自动生成）
+# 单一规则源：rules/ai-ssot.json
+# ═══════════════════════════════════════════════════════════════
+
+# ====== Claude（Web / Claude Code / API / MCP Apps） ======
+DOMAIN-SUFFIX,anthropic.com
+DOMAIN-SUFFIX,claude.ai
+DOMAIN-SUFFIX,claude.com
+DOMAIN-SUFFIX,clau.de
+DOMAIN-SUFFIX,claude.co
+DOMAIN-SUFFIX,claude.app
+DOMAIN-SUFFIX,claudeusercontent.com
+DOMAIN-SUFFIX,claudemcpclient.com
+DOMAIN-SUFFIX,claudemcpcontent.com
+DOMAIN,anthropic.auth0.com
+DOMAIN,servd-anthropic-website.b-cdn.net
+IP-CIDR,160.79.104.0/21,no-resolve
+IP-CIDR6,2607:6bc0::/32,no-resolve

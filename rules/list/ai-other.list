@@ -1,0 +1,53 @@
+# ═══════════════════════════════════════════════════════════════
+# AI 规则集：ai-other（供 Shadowrocket / Loon 使用，自动生成）
+# 单一规则源：rules/ai-ssot.json
+# ═══════════════════════════════════════════════════════════════
+
+# ====== OtherAI（OpenRouter / Perplexity / ElevenLabs / Runway / Replicate 等） ======
+DOMAIN-SUFFIX,openrouter.ai
+DOMAIN-SUFFIX,perplexity.ai
+DOMAIN-SUFFIX,pplx.ai
+DOMAIN-SUFFIX,elevenlabs.io
+DOMAIN-SUFFIX,elevenlabs.com
+DOMAIN-SUFFIX,elevenlabsusercontent.com
+DOMAIN-SUFFIX,runwayml.com
+DOMAIN-SUFFIX,replicate.com
+DOMAIN-SUFFIX,replicate.delivery
+DOMAIN-SUFFIX,windsurf.com
+DOMAIN-SUFFIX,suno.com
+DOMAIN-SUFFIX,udio.com
+DOMAIN-SUFFIX,together.ai
+DOMAIN-SUFFIX,civitai.com
+DOMAIN-SUFFIX,bolt.new
+DOMAIN-SUFFIX,lovable.dev
+DOMAIN-SUFFIX,ai.com
+DOMAIN-SUFFIX,x.ai
+DOMAIN-SUFFIX,grok.com
+DOMAIN-SUFFIX,midjourney.com
+DOMAIN-SUFFIX,cursor.sh
+DOMAIN-SUFFIX,cursor.com
+DOMAIN-SUFFIX,cursor.so
+DOMAIN-SUFFIX,cursorapi.com
+DOMAIN-SUFFIX,windsurf.ai
+DOMAIN-SUFFIX,codeium.com
+DOMAIN-SUFFIX,poe.com
+DOMAIN-SUFFIX,mistral.ai
+DOMAIN-SUFFIX,huggingface.co
+DOMAIN-SUFFIX,hf.co
+DOMAIN-SUFFIX,groq.com
+DOMAIN-SUFFIX,stability.ai
+DOMAIN-SUFFIX,cohere.com
+DOMAIN-SUFFIX,cohere.ai
+DOMAIN-SUFFIX,v0.dev
+DOMAIN-SUFFIX,replit.com
+DOMAIN-SUFFIX,meta.ai
+DOMAIN-SUFFIX,muse.ai
+DOMAIN-SUFFIX,metaaivm.com
+DOMAIN-SUFFIX,metaaiusercontent.com
+DOMAIN-SUFFIX,auth.meta.com
+DOMAIN-SUFFIX,accountscenter.meta.com
+DOMAIN-SUFFIX,ai.meta.com
+DOMAIN-SUFFIX,aidemos.meta.com
+DOMAIN-SUFFIX,llama.com
+DOMAIN-SUFFIX,vibes.ai
+DOMAIN-SUFFIX,llama.meta.com

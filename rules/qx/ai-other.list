@@ -1,0 +1,54 @@
+# ═══════════════════════════════════════════════════════════════
+# Quantumult X AI 规则集：ai-other（由 scripts/generate_ai_rules.py 自动生成）
+# 单一规则源：rules/ai-ssot.json
+# 格式规范：TYPE, PATTERN, POLICY[, no-resolve]
+# ═══════════════════════════════════════════════════════════════
+
+# ====== OtherAI（OpenRouter / Perplexity / ElevenLabs / Runway / Replicate 等） ======
+host-suffix, openrouter.ai, 🔮 OtherAI
+host-suffix, perplexity.ai, 🔮 OtherAI
+host-suffix, pplx.ai, 🔮 OtherAI
+host-suffix, elevenlabs.io, 🔮 OtherAI
+host-suffix, elevenlabs.com, 🔮 OtherAI
+host-suffix, elevenlabsusercontent.com, 🔮 OtherAI
+host-suffix, runwayml.com, 🔮 OtherAI
+host-suffix, replicate.com, 🔮 OtherAI
+host-suffix, replicate.delivery, 🔮 OtherAI
+host-suffix, windsurf.com, 🔮 OtherAI
+host-suffix, suno.com, 🔮 OtherAI
+host-suffix, udio.com, 🔮 OtherAI
+host-suffix, together.ai, 🔮 OtherAI
+host-suffix, civitai.com, 🔮 OtherAI
+host-suffix, bolt.new, 🔮 OtherAI
+host-suffix, lovable.dev, 🔮 OtherAI
+host-suffix, ai.com, 🔮 OtherAI
+host-suffix, x.ai, 🔮 OtherAI
+host-suffix, grok.com, 🔮 OtherAI
+host-suffix, midjourney.com, 🔮 OtherAI
+host-suffix, cursor.sh, 🔮 OtherAI
+host-suffix, cursor.com, 🔮 OtherAI
+host-suffix, cursor.so, 🔮 OtherAI
+host-suffix, cursorapi.com, 🔮 OtherAI
+host-suffix, windsurf.ai, 🔮 OtherAI
+host-suffix, codeium.com, 🔮 OtherAI
+host-suffix, poe.com, 🔮 OtherAI
+host-suffix, mistral.ai, 🔮 OtherAI
+host-suffix, huggingface.co, 🔮 OtherAI
+host-suffix, hf.co, 🔮 OtherAI
+host-suffix, groq.com, 🔮 OtherAI
+host-suffix, stability.ai, 🔮 OtherAI
+host-suffix, cohere.com, 🔮 OtherAI
+host-suffix, cohere.ai, 🔮 OtherAI
+host-suffix, v0.dev, 🔮 OtherAI
+host-suffix, replit.com, 🔮 OtherAI
+host-suffix, meta.ai, 🔮 OtherAI
+host-suffix, muse.ai, 🔮 OtherAI
+host-suffix, metaaivm.com, 🔮 OtherAI
+host-suffix, metaaiusercontent.com, 🔮 OtherAI
+host-suffix, auth.meta.com, 🔮 OtherAI
+host-suffix, accountscenter.meta.com, 🔮 OtherAI
+host-suffix, ai.meta.com, 🔮 OtherAI
+host-suffix, aidemos.meta.com, 🔮 OtherAI
+host-suffix, llama.com, 🔮 OtherAI
+host-suffix, vibes.ai, 🔮 OtherAI
+host-suffix, llama.meta.com, 🔮 OtherAI

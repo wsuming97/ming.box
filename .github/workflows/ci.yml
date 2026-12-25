@@ -1,0 +1,232 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-rules:
+    name: SSOT Generation, 4-Client Parity, Routing Tests, DNS & Secret Hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (full history for baseline non-regression diff)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install PyYAML
+        run: python3 -m pip install --quiet pyyaml
+
+      - name: Python Syntax Check
+        run: python3 -m py_compile scripts/generate_ai_rules.py scripts/validate_rules.py
+
+      - name: Check Deterministic SSOT Generation
+        run: python3 scripts/generate_ai_rules.py --check
+
+      - name: Validate 4-Client Rules, Routing Cases, DNS & Non-Regression (with MetaCubeX upstream check)
+        run: python3 scripts/validate_rules.py --baseline-ref 0c323cd --check-remote-mrs
+
+      - name: Verify Self-Hosted Remote Rule URLs via Isolated Local HTTP Server
+        run: |
+          python3 - <<'PY'
+          import http.server
+          import pathlib
+          import re
+          import threading
+          import urllib.request
+
+          root = pathlib.Path.cwd()
+          raw_prefix = "https://raw.githubusercontent.com/wsuming97/ming.box/main/"
+          qx_types = {"host", "host-suffix", "host-keyword", "ip-cidr", "ip6-cidr"}
+          std_types = {"DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD", "IP-CIDR", "IP-CIDR6"}
+
+          class QuietHandler(http.server.SimpleHTTPRequestHandler):
+              def __init__(self, *args, **kwargs):
+                  super().__init__(*args, directory=str(root), **kwargs)
+              def log_message(self, fmt, *args):
+                  pass
+
+          server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
+          port = server.server_address[1]
+          thread = threading.Thread(target=server.serve_forever, daemon=True)
+          thread.start()
+
+          checked = set()
+          try:
+              for conf_name in ("quantumultx-ai.conf", "loon-ai.conf", "shadowrocket-ai.conf"):
+                  text = (root / conf_name).read_text(encoding="utf-8")
+                  for raw_line in text.splitlines():
+                      s = raw_line.strip()
+                      if not s or s.startswith(("#", ";")):
+                          continue
+                      if raw_prefix not in s:
+                          continue
+                      m = re.search(r"https://raw\.githubusercontent\.com/wsuming97/ming\.box/main/([^\s,]+)", s)
+                      if not m:
+                          continue
+                      rel = m.group(1)
+                      if rel in checked:
+                          continue
+                      local_url = f"http://127.0.0.1:{port}/{rel}"
+                      with urllib.request.urlopen(local_url, timeout=10) as resp:
+                          assert resp.status == 200, f"{rel} returned HTTP {resp.status}"
+                          body = resp.read()
+                      assert len(body) > 0, f"{rel} is empty"
+                      assert not body.startswith(b"\xef\xbb\xbf"), f"{rel} has UTF-8 BOM"
+                      assert b"\r" not in body, f"{rel} contains CR"
+                      decoded = body.decode("utf-8")
+                      rule_lines = [
+                          l.strip() for l in decoded.splitlines()
+                          if l.strip() and not l.strip().startswith(("#", ";"))
+                      ]
+                      assert len(rule_lines) > 0, f"{rel} has no active rules"
+                      is_qx = rel.startswith("rules/qx/") or rel.endswith("-qx.list")
+                      for rl in rule_lines:
+                          parts = [p.strip() for p in rl.split(",")]
+                          if is_qx:
+                              assert parts[0].lower() in qx_types and len(parts) >= 3, f"{rel} bad QX rule: {rl}"
+                          else:
+                              assert parts[0].upper() in std_types and len(parts) >= 2, f"{rel} bad std rule: {rl}"
+                      checked.add(rel)
+                      print(f"OK 200 {rel} ({len(rule_lines)} active rules, syntax verified)")
+          finally:
+              server.shutdown()
+              server.server_close()
+
+          expected_min = {
+              "rules/qx/ai-claude.list", "rules/qx/ai-openai.list", "rules/qx/ai-gemini.list",
+              "rules/qx/ai-copilot.list", "rules/qx/ai-other.list", "rules/qx/ai-cn.list",
+              "rules/list/ai-claude.list", "rules/list/ai-openai.list", "rules/list/ai-gemini.list",
+              "rules/list/ai-copilot.list", "rules/list/ai-other.list", "rules/list/ai-cn.list",
+              "tiktok.list", "tiktok-qx.list", "exchange.list", "exchange-qx.list",
+          }
+          missing = expected_min - checked
+          assert not missing, f"Missing expected self-hosted URL checks: {sorted(missing)}"
+          print(f"All {len(checked)} self-hosted remote rule URLs verified via local HTTP server.")
+          PY
+
+  mihomo-kernel-load:
+    name: Mihomo Official Kernel Config Load & Negative Test
+    runs-on: ubuntu-latest
+    env:
+      MIHOMO_VERSION: 'v1.19.36'
+      MIHOMO_SHA256: 'fd5dffb1d8b3a9428fc63b42dc31c7620165cb46a76e0fe313eb1d41ef4d0f69'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install PyYAML
+        run: python3 -m pip install --quiet pyyaml
+
+      - name: Download Official Mihomo Binary
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://github.com/MetaCubeX/mihomo/releases/download/${MIHOMO_VERSION}/mihomo-linux-amd64-compatible-${MIHOMO_VERSION}.gz" -o /tmp/mihomo.gz
+          echo "${MIHOMO_SHA256}  /tmp/mihomo.gz" | sha256sum -c -
+          gunzip -f /tmp/mihomo.gz
+          chmod +x /tmp/mihomo
+          /tmp/mihomo -v
+
+      - name: Validate Desensitized clash-ai.yaml & Branch Classical Rule-Providers with Mihomo Kernel
+        run: |
+          set -euo pipefail
+          WORK="$(mktemp -d)"
+          trap 'rm -rf -- "$WORK"' EXIT
+          mkdir -p "$WORK/proxies" "$WORK/ruleset"
+
+          # Fully desensitized placeholder node (never uses real user subscriptions or credentials)
+          cat > "$WORK/proxies/sub1.yaml" <<'EOF'
+          proxies:
+            - name: US-CI-Dummy
+              type: socks5
+              server: 127.0.0.1
+              port: 1080
+          EOF
+
+          cp rules/clash/ai-overseas.yaml "$WORK/ruleset/ai-overseas.yaml"
+          cp rules/clash/ai-cn.yaml "$WORK/ruleset/ai-cn.yaml"
+
+          python3 - "$WORK/clash-ci-test.yaml" "$WORK/clash-bad-wildcard.yaml" <<'PY'
+          import copy, pathlib, sys, yaml
+
+          base = yaml.safe_load(pathlib.Path("clash-ai.yaml").read_text(encoding="utf-8"))
+          cfg = copy.deepcopy(base)
+
+          # Replace placeholder URL with local desensitized dummy file provider
+          cfg["proxy-providers"]["sub1"] = {
+              "type": "file",
+              "path": "./proxies/sub1.yaml",
+              "health-check": {
+                  "enable": False,
+                  "url": "https://www.gstatic.com/generate_204",
+                  "interval": 300,
+              },
+          }
+          # Mount branch-generated classical YAML providers so Mihomo validates them too
+          cfg["rule-providers"]["ci-ai-overseas"] = {
+              "type": "file",
+              "behavior": "classical",
+              "format": "yaml",
+              "path": "./ruleset/ai-overseas.yaml",
+          }
+          cfg["rule-providers"]["ci-ai-cn"] = {
+              "type": "file",
+              "behavior": "classical",
+              "format": "yaml",
+              "path": "./ruleset/ai-cn.yaml",
+          }
+          cfg["rules"].insert(0, "RULE-SET,ci-ai-cn,🔒 国内服务")
+          cfg["rules"].insert(0, "RULE-SET,ci-ai-overseas,🤖 AI 服务")
+
+          pathlib.Path(sys.argv[1]).write_text(
+              yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False),
+              encoding="utf-8",
+          )
+
+          # Negative test fixture: Mihomo ValidAndSplitDomain must reject partial wildcard *-aiplatform.googleapis.com
+          bad = copy.deepcopy(cfg)
+          bad["dns"]["nameserver-policy"]["*-aiplatform.googleapis.com"] = ["https://1.1.1.1/dns-query"]
+          pathlib.Path(sys.argv[2]).write_text(
+              yaml.safe_dump(bad, allow_unicode=True, sort_keys=False),
+              encoding="utf-8",
+          )
+          PY
+
+          echo "=== Positive test: Mihomo -t with desensitized config ==="
+          /tmp/mihomo -t -d "$WORK" -f "$WORK/clash-ci-test.yaml"
+
+          echo "=== Negative test: Mihomo -t must reject partial wildcard *-aiplatform.googleapis.com ==="
+          set +e
+          NEG_OUT="$(/tmp/mihomo -t -d "$WORK" -f "$WORK/clash-bad-wildcard.yaml" 2>&1)"
+          NEG_RC=$?
+          set -e
+          printf '%s\n' "$NEG_OUT"
+          if [ "$NEG_RC" -eq 0 ]; then
+            echo "ERROR: Mihomo unexpectedly accepted partial wildcard *-aiplatform.googleapis.com!" >&2
+            exit 1
+          fi
+          if ! printf '%s\n' "$NEG_OUT" | grep -Fq '*-aiplatform.googleapis.com'; then
+            echo "ERROR: Mihomo exited $NEG_RC, but error output did not reference *-aiplatform.googleapis.com (possible unrelated error)." >&2
+            exit 1
+          fi
+          if ! printf '%s\n' "$NEG_OUT" | grep -Fq 'invalid domain' || ! printf '%s\n' "$NEG_OUT" | grep -Fq 'wildcard must occupy the entire label'; then
+            echo "ERROR: Mihomo exited $NEG_RC, but error output did not match ValidAndSplitDomain partial wildcard rejection!" >&2
+            exit 1
+          fi
+          echo "Negative test passed: Mihomo rejected invalid partial wildcard with expected ValidAndSplitDomain error (rc=$NEG_RC)."

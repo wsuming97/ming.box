@@ -1,0 +1,14 @@
+# ═══════════════════════════════════════════════════════════════
+# AI 规则集：ai-copilot（供 Shadowrocket / Loon 使用，自动生成）
+# 单一规则源：rules/ai-ssot.json
+# ═══════════════════════════════════════════════════════════════
+
+# ====== GitHub / Microsoft Copilot ======
+DOMAIN-SUFFIX,githubcopilot.com
+DOMAIN-SUFFIX,copilot.microsoft.com
+DOMAIN-SUFFIX,copilot.cloud.microsoft
+DOMAIN,copilot-proxy.githubusercontent.com
+DOMAIN,copilot-telemetry.githubusercontent.com
+DOMAIN,copilot-telemetry-service.githubusercontent.com
+DOMAIN,copilotprodattachments.blob.core.windows.net
+DOMAIN,default.exp-tas.com

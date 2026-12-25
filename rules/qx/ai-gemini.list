@@ -1,0 +1,64 @@
+# ═══════════════════════════════════════════════════════════════
+# Quantumult X AI 规则集：ai-gemini（由 scripts/generate_ai_rules.py 自动生成）
+# 单一规则源：rules/ai-ssot.json
+# 格式规范：TYPE, PATTERN, POLICY[, no-resolve]
+# ═══════════════════════════════════════════════════════════════
+
+# ====== Gemini（Web / AI Studio / Gemini API / NotebookLM） ======
+host-suffix, gemini.google.com, 💎 Gemini
+host-suffix, gemini.google, 💎 Gemini
+host-suffix, gemini.gstatic.com, 💎 Gemini
+host-suffix, bard.google.com, 💎 Gemini
+host-suffix, aistudio.google.com, 💎 Gemini
+host-suffix, ai.studio, 💎 Gemini
+host-suffix, ai.google.dev, 💎 Gemini
+host-suffix, generativeai.google, 💎 Gemini
+host-suffix, makersuite.google.com, 💎 Gemini
+host-suffix, generativelanguage.googleapis.com, 💎 Gemini
+host-suffix, aiplatform.googleapis.com, 💎 Gemini
+host-keyword, -aiplatform.googleapis.com, 💎 Gemini
+host-suffix, deepmind.com, 💎 Gemini
+host-suffix, deepmind.google, 💎 Gemini
+host-suffix, notebooklm.google.com, 💎 Gemini
+host-suffix, notebooklm.google, 💎 Gemini
+host, notebooklm-pa.googleapis.com, 💎 Gemini
+host, notebooklm.googleapis.com, 💎 Gemini
+host, proactivebackend-pa.googleapis.com, 💎 Gemini
+host, robinfrontend-pa.googleapis.com, 💎 Gemini
+host, geminiweb-pa.clients6.google.com, 💎 Gemini
+host, alkalimakersuite-pa.googleapis.com, 💎 Gemini
+host, alkalimakersuite-pa.clients6.google.com, 💎 Gemini
+host, alkalicore-pa.clients6.google.com, 💎 Gemini
+host, webchannel-alkalimakersuite-pa.clients6.google.com, 💎 Gemini
+
+# ====== Google Antigravity（IDE / AGY CLI / Agent） ======
+host-suffix, antigravity.google, 💎 Gemini
+host-suffix, antigravity.google.com, 💎 Gemini
+host-suffix, antigravity-unleash.goog, 💎 Gemini
+host, antigravity.googleapis.com, 💎 Gemini
+host, antigravity-pa.googleapis.com, 💎 Gemini
+host, antigravity.static.usercontent.goog, 💎 Gemini
+host, cloudcode-pa.googleapis.com, 💎 Gemini
+host, daily-cloudcode-pa.googleapis.com, 💎 Gemini
+host, cloudaicompanion.googleapis.com, 💎 Gemini
+host, aicode.googleapis.com, 💎 Gemini
+host, businessaicode.googleapis.com, 💎 Gemini
+host, aida.googleapis.com, 💎 Gemini
+
+# ====== Google 创作（Flow / Veo / Nano Banana / Labs） ======
+host-suffix, labs.google, 💎 Gemini
+host-suffix, labs.google.com, 💎 Gemini
+host-suffix, flow.google, 💎 Gemini
+host-suffix, flow.google.com, 💎 Gemini
+host-suffix, jules.google, 💎 Gemini
+host-suffix, jules.google.com, 💎 Gemini
+host-suffix, opal.google, 💎 Gemini
+host-suffix, opal.google.com, 💎 Gemini
+host-suffix, stitch.withgoogle.com, 💎 Gemini
+host, aisandbox-pa.googleapis.com, 💎 Gemini
+
+# ====== Google Colab（Web / Colab MCP / Colab CLI） ======
+host-suffix, colab.google, 💎 Gemini
+host-suffix, colab.research.google.com, 💎 Gemini
+host-suffix, colaboratory.googleapis.com, 💎 Gemini
+host-suffix, colab.googleusercontent.com, 💎 Gemini
