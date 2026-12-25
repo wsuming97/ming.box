@@ -51,14 +51,6 @@ dns:
     - https://120.53.53.53/dns-query
     - https://223.5.5.5/dns-query
   nameserver-policy:
-    # 国内域名走国内 DNS（复用 .mrs 规则集，避免加载全量 geosite.dat 导致 iOS 50MB OOM）
-    "rule-set:cn-domains,geolocation-cn":
-      - https://120.53.53.53/dns-query
-      - https://223.5.5.5/dns-query
-    # 非中国域名走 IP 型海外 DNS（复用 .mrs 规则集，减少弱网二次解析依赖）
-    "rule-set:category-ai-!cn,openai,youtube,google,telegram,twitter,github,gitlab,tiktok":
-      - https://1.1.1.1/dns-query
-      - https://8.8.8.8/dns-query
     # BEGIN GENERATED AI DNS POLICY
     # ====== 国产 AI 域名强制走国内 DNS（直连防误判，由 rules/ai-ssot.json 自动生成）======
     # 国产 AI（直连）
@@ -71,7 +63,7 @@ dns:
       - https://1.1.1.1/dns-query
       - https://8.8.8.8/dns-query
     # OpenAI
-    "+.openai.com,+.chatgpt.com,+.chat.com,+.oaiusercontent.com,+.oaistatic.com,+.oaistatsig.com,+.openaimerge.com,+.chatgpt.livekit.cloud,+.host.livekit.cloud,+.turn.livekit.cloud,openaiapi-site.azureedge.net,openaicomproductionae4b.blob.core.windows.net,production-openaicom-storage.azureedge.net,openaicom.imgix.net,chat.openai.com.cdn.cloudflare.net,openai-api.arkoselabs.com,openaicom-api-bdcpf8c6d2e9atf6.z01.azurefd.net":
+    "+.openai.com,+.chatgpt.com,+.chat.com,+.oaiusercontent.com,+.oaistatic.com,+.oaistatsig.com,cdn.openaimerge.com,+.chatgpt.livekit.cloud,+.host.livekit.cloud,+.turn.livekit.cloud,openaiapi-site.azureedge.net,openaicomproductionae4b.blob.core.windows.net,production-openaicom-storage.azureedge.net,openaicom.imgix.net,chat.openai.com.cdn.cloudflare.net,openai-api.arkoselabs.com,openaicom-api-bdcpf8c6d2e9atf6.z01.azurefd.net":
       - https://1.1.1.1/dns-query
       - https://8.8.8.8/dns-query
     # Gemini / Google 创作 / Google Colab
@@ -91,6 +83,14 @@ dns:
       - https://1.1.1.1/dns-query
       - https://8.8.8.8/dns-query
     # END GENERATED AI DNS POLICY
+    # 国内域名走国内 DNS（复用 .mrs 规则集，避免加载全量 geosite.dat 导致 iOS 50MB OOM）
+    "rule-set:cn-domains,geolocation-cn":
+      - https://120.53.53.53/dns-query
+      - https://223.5.5.5/dns-query
+    # 非中国域名走 IP 型海外 DNS（复用 .mrs 规则集，减少弱网二次解析依赖）
+    "rule-set:category-ai-!cn,openai,youtube,google,telegram,twitter,github,gitlab,tiktok":
+      - https://1.1.1.1/dns-query
+      - https://8.8.8.8/dns-query
     # ====== 社交与流媒体域名强制走海外 DNS（防污染）======
     "+.twitter.com,+.twimg.com,+.x.com,+.tiktok.com,+.tiktokv.com,+.byteoversea.com,+.tiktokshop.com,+.tiktokglobalshop.com,+.byteicdn.com,+.tik-tok.com":
       - https://1.1.1.1/dns-query
@@ -559,7 +559,7 @@ rules:
   - DOMAIN-SUFFIX,oaiusercontent.com,🤖 AI 服务
   - DOMAIN-SUFFIX,oaistatic.com,🤖 AI 服务
   - DOMAIN-SUFFIX,oaistatsig.com,🤖 AI 服务
-  - DOMAIN-SUFFIX,openaimerge.com,🤖 AI 服务
+  - DOMAIN,cdn.openaimerge.com,🤖 AI 服务
   - DOMAIN-SUFFIX,chatgpt.livekit.cloud,🤖 AI 服务
   - DOMAIN-SUFFIX,host.livekit.cloud,🤖 AI 服务
   - DOMAIN-SUFFIX,turn.livekit.cloud,🤖 AI 服务

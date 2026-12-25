@@ -6,13 +6,19 @@ Checks:
   2. Generator determinism (calls scripts/generate_ai_rules.py --check).
   3. Per-client syntax, policy references, rule-providers, bm7 AI retirement, MITM guard.
   4. Duplicate rules, cross-policy conflicts, and suffix shadowing detection.
-  5. Cross-client effective AI rule parity & TikTok 22-domain parity & baseline non-regression
-     (exchange rules + strategy group names vs 0c323cd).
+  5. Cross-client effective AI rule parity, TikTok 22-domain parity, and baseline non-regression
+     (exchange rules + strategy group names vs --baseline-ref, default 0c323cd).
   6. Rule priority ordering (AI before Google/Microsoft/GitHub/China/GEOIP/FINAL;
      domestic AI before category-ai-!cn / China.list / GEOIP,CN).
-  7. Clash dns.nameserver-policy coverage vs SSOT dns_mode (overseas & domestic).
-  8. Encoding & line-ending hygiene (UTF-8 without BOM, pure LF).
-  9. Optional Markdown audit report (--report docs/ai-rules-audit-report.md).
+  7. Mihomo ValidAndSplitDomain static check & Clash nameserver-policy priority order
+     (explicit AI DNS entries strictly ahead of rule-set:*).
+  8. Four-client routing positive/negative/boundary test engine (including Vertex AI
+     regional endpoints, cdn.openaimerge.com minimal scope, keyword boundary disclosure).
+  9. Clash DNS effective coverage & 3-state layering (explicit / remote-inherited / unknown),
+     with optional --check-remote-mrs against MetaCubeX upstream .list files.
+  10. Secret / subscription credential leakage hygiene check.
+  11. Encoding & line-ending hygiene (UTF-8 without BOM, pure LF).
+  12. Optional Markdown audit report (--report docs/ai-rules-audit-report.md).
 
 Exit code: 0 on PASS, 1 on any error.
 """
@@ -24,14 +30,14 @@ import json
 import re
 import subprocess
 import sys
-from collections import defaultdict
+import urllib.request
 from pathlib import Path
-from typing import Dict, List, Set, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
-BASELINE_REF = "0c323cd"
+DEFAULT_BASELINE_REF = "0c323cd"
 SSOT_PATH = ROOT / "rules" / "ai-ssot.json"
 
 VALID_TYPES = {"DOMAIN-SUFFIX", "DOMAIN", "DOMAIN-KEYWORD", "IP-CIDR", "IP-CIDR6"}
@@ -58,6 +64,22 @@ GROUP_ORDER = [
     "other_ai",
 ]
 
+METACUBEX_MRS_SOURCES = {
+    "google": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google.list",
+    "openai": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/openai.list",
+    "category-ai-!cn": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ai-!cn.list",
+    "cn-domains": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cn.list",
+    "geolocation-cn": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/geolocation-cn.list",
+    "tiktok": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/tiktok.list",
+}
+
+VERTEX_REGIONAL_SAMPLES = [
+    "us-central1-aiplatform.googleapis.com",
+    "asia-northeast1-aiplatform.googleapis.com",
+    "europe-west4-aiplatform.googleapis.com",
+    "global-aiplatform.googleapis.com",
+]
+
 
 class Reporter:
     def __init__(self) -> None:
@@ -75,9 +97,9 @@ class Reporter:
         self.notes.append(msg)
 
 
-def git_show(rel_path: str) -> str:
+def git_show(rel_path: str, baseline_ref: str) -> str:
     res = subprocess.run(
-        ["git", "show", f"{BASELINE_REF}:{rel_path}"],
+        ["git", "show", f"{baseline_ref}:{rel_path}"],
         cwd=ROOT,
         capture_output=True,
         check=True,
@@ -104,12 +126,10 @@ def parse_ini_sections(text: str, comment_chars: Tuple[str, ...]) -> Dict[str, L
 
 def parse_qx_rule_line(line: str) -> Tuple[str, str, str, bool] | None:
     parts = [p.strip() for p in line.split(",")]
-    if len(parts) < 2:
+    if len(parts) < 3:
         return None
     rt = parts[0].lower()
     if rt not in QX_TYPE_TO_STD:
-        return None
-    if len(parts) < 3:
         return None
     no_resolve = any(p.lower() == "no-resolve" for p in parts[3:])
     return QX_TYPE_TO_STD[rt], parts[1].lower(), parts[2], no_resolve
@@ -129,6 +149,71 @@ def parse_std_rule_line(line: str, has_policy: bool = True) -> Tuple[str, str, s
         return rt, parts[1].lower(), parts[2], no_resolve
     no_resolve = any(p.lower() == "no-resolve" for p in parts[2:])
     return rt, parts[1].lower(), "", no_resolve
+
+
+def domain_matches_rule(domain: str, rtype: str, rval: str) -> bool:
+    d = domain.lower()
+    v = rval.lower()
+    if rtype == "DOMAIN":
+        return d == v
+    if rtype == "DOMAIN-SUFFIX":
+        return d == v or d.endswith("." + v)
+    if rtype == "DOMAIN-KEYWORD":
+        return v in d
+    return False
+
+
+def match_rule_list(domain: str, ordered_rules: List[Tuple[str, str, str]]) -> Optional[Tuple[str, str, str]]:
+    for rt, val, pol in ordered_rules:
+        if domain_matches_rule(domain, rt, val):
+            return (rt, val, pol)
+    return None
+
+
+def mihomo_valid_and_split_domain(domain: str) -> Tuple[bool, str]:
+    """Mirror of MetaCubeX/mihomo component/trie/domain.go ValidAndSplitDomain."""
+    if domain == "":
+        return False, "domain is empty"
+    if domain.endswith("."):
+        return False, "trailing dot is not allowed"
+    if domain[0].isspace():
+        return False, "leading whitespace is not allowed"
+    if domain[-1].isspace():
+        return False, "trailing whitespace is not allowed"
+    parts = domain.lower().split(".")
+    if len(parts) == 1:
+        if parts[0] == "":
+            return False, "domain is empty"
+    else:
+        for i, part in enumerate(parts[1:], start=2):
+            if part == "":
+                return False, f"label {i} is empty"
+    for i, part in enumerate(parts):
+        if "+" in part:
+            if not (i == 0 and part == "+" and len(parts) > 1):
+                return False, "complex wildcard '+' is only valid as full first label in '+.example.com'"
+        if "*" in part:
+            if part != "*":
+                return False, f"partial wildcard '{part}' is rejected by Mihomo ValidAndSplitDomain"
+    return True, "ok"
+
+
+def domain_matches_mihomo_key(domain: str, key: str) -> bool:
+    d = domain.lower()
+    k = key.lower().strip()
+    if k.startswith("+."):
+        suf = k[2:]
+        return d == suf or d.endswith("." + suf)
+    if k.startswith("."):
+        suf = k[1:]
+        return d.endswith("." + suf)
+    if "*" in k:
+        dparts = d.split(".")
+        kparts = k.split(".")
+        if len(dparts) != len(kparts):
+            return False
+        return all(kp == "*" or kp == dp for dp, kp in zip(dparts, kparts))
+    return d == k
 
 
 def check_ssot(ssot: dict, rep: Reporter) -> Dict[Tuple[str, str], str]:
@@ -203,12 +288,11 @@ def check_shadowing(rules: List[Tuple[str, str, str]], label: str, rep: Reporter
                 rep.err(f"[{label}] shadowing detected: {rt},{val} ({cat}) is shadowed by DOMAIN-SUFFIX,{parent} ({suffixes[parent]})")
 
 
-def check_qx_files(ssot: dict, rep: Reporter) -> Tuple[Set[Tuple[str, str, str]], Set[str], List[str]]:
+def check_qx_files(ssot: dict, baseline_ref: str, rep: Reporter) -> Tuple[Set[Tuple[str, str, str]], Set[str], List[Tuple[str, str, str]]]:
     qx_path = ROOT / "quantumultx-ai.conf"
     text = qx_path.read_text(encoding="utf-8")
     sections = parse_ini_sections(text, (";", "#"))
 
-    # Policy names
     policies = set(QX_BUILTIN_POLICIES)
     policy_names_only: List[str] = []
     for _, line in sections.get("policy", []):
@@ -218,9 +302,7 @@ def check_qx_files(ssot: dict, rep: Reporter) -> Tuple[Set[Tuple[str, str, str]]
             policies.add(pname)
             policy_names_only.append(pname)
 
-    # Check [filter_remote]
-    remote_lines = sections.get("filter_remote", [])
-    remote_urls = [l.split(",", 1)[0].strip() for _, l in remote_lines]
+    remote_urls = [l.split(",", 1)[0].strip() for _, l in sections.get("filter_remote", [])]
     for slug in EXPECTED_AI_SLUGS:
         expected_url = f"{ssot['repo_raw_base']}/rules/qx/{slug}.list"
         if expected_url not in remote_urls:
@@ -229,7 +311,6 @@ def check_qx_files(ssot: dict, rep: Reporter) -> Tuple[Set[Tuple[str, str, str]]
         if "blackmatrix7" in u and any(x in u for x in ("/OpenAI/", "/Claude/", "/BardAI/")):
             rep.err(f"QX [filter_remote] still has active blackmatrix7 AI list: {u}")
 
-    # Remote priority check
     def first_idx(pred) -> int:
         for i, u in enumerate(remote_urls):
             if pred(u):
@@ -245,7 +326,6 @@ def check_qx_files(ssot: dict, rep: Reporter) -> Tuple[Set[Tuple[str, str, str]]
         if g_idx != -1 and guard_name in ("/China/", "/ChinaIPs/") and idx_cn_ai > g_idx:
             rep.err(f"QX [filter_remote] ai-cn.list placed after {guard_name}")
 
-    # Check standalone rules/qx/*.list syntax
     for slug in EXPECTED_AI_SLUGS:
         p = ROOT / "rules" / "qx" / f"{slug}.list"
         seen_local = set()
@@ -264,11 +344,11 @@ def check_qx_files(ssot: dict, rep: Reporter) -> Tuple[Set[Tuple[str, str, str]]
                 rep.err(f"{p.relative_to(ROOT)}:{ln} duplicate rule {rt},{val}")
             seen_local.add((rt, val))
 
-    # Check [filter_local]
     local_rules = sections.get("filter_local", [])
     seen_local_all: Dict[Tuple[str, str], str] = {}
     ai_set: Set[Tuple[str, str, str]] = set()
     tiktok_set: Set[str] = set()
+    ordered_local: List[Tuple[str, str, str]] = []
     ai_policies = {ssot["policies"][c]["qx"] for c in GROUP_ORDER}
     cn_ai_values = {it["value"].lower() for it in ssot["categories"]["domestic_ai"]}
     geoip_idx = -1
@@ -296,10 +376,10 @@ def check_qx_files(ssot: dict, rep: Reporter) -> Tuple[Set[Tuple[str, str, str]]
         rt, val, pol, _ = parsed
         if pol not in policies:
             rep.err(f"quantumultx-ai.conf:{ln} undefined policy '{pol}'")
-        key = (rt, val)
-        if key in seen_local_all:
+        if (rt, val) in seen_local_all:
             rep.err(f"quantumultx-ai.conf:{ln} duplicate rule {rt},{val}")
-        seen_local_all[key] = pol
+        seen_local_all[(rt, val)] = pol
+        ordered_local.append((rt, val, pol))
         if pol in ai_policies or (pol == "DIRECT" and val in cn_ai_values):
             ai_set.add((rt, val, pol))
             ai_last_idx = pos
@@ -311,20 +391,17 @@ def check_qx_files(ssot: dict, rep: Reporter) -> Tuple[Set[Tuple[str, str, str]]
     if final_idx != -1 and ai_last_idx > final_idx:
         rep.err("quantumultx-ai.conf [filter_local] AI rule placed after FINAL")
 
-    # MITM unchanged vs baseline (compare rule content, not line numbers)
-    base_qx = parse_ini_sections(git_show("quantumultx-ai.conf"), (";", "#"))
+    base_qx = parse_ini_sections(git_show("quantumultx-ai.conf", baseline_ref), (";", "#"))
     if [l for _, l in sections.get("mitm", [])] != [l for _, l in base_qx.get("mitm", [])]:
         rep.err("quantumultx-ai.conf [mitm] section changed from baseline!")
-
-    # Policy names unchanged vs baseline
     base_pols = [l.split("=", 1)[1].split(",", 1)[0].strip() for _, l in base_qx.get("policy", []) if "=" in l]
     if policy_names_only != base_pols:
         rep.err(f"quantumultx-ai.conf policy groups changed: {base_pols} -> {policy_names_only}")
 
-    return ai_set, tiktok_set, policy_names_only
+    return ai_set, tiktok_set, ordered_local
 
 
-def check_loon_files(ssot: dict, rep: Reporter) -> Tuple[Set[Tuple[str, str, str]], Set[str]]:
+def check_loon_files(ssot: dict, baseline_ref: str, rep: Reporter) -> Tuple[Set[Tuple[str, str, str]], Set[str], List[Tuple[str, str, str]]]:
     loon_path = ROOT / "loon-ai.conf"
     text = loon_path.read_text(encoding="utf-8")
     sections = parse_ini_sections(text, ("#", ";"))
@@ -337,7 +414,6 @@ def check_loon_files(ssot: dict, rep: Reporter) -> Tuple[Set[Tuple[str, str, str
             policies.add(pname)
             policy_names_only.append(pname)
 
-    # Check [Remote Rule]
     remote_urls = [l.split(",", 1)[0].strip() for _, l in sections.get("Remote Rule", [])]
     for slug in EXPECTED_AI_SLUGS:
         expected_url = f"{ssot['repo_raw_base']}/rules/list/{slug}.list"
@@ -347,7 +423,6 @@ def check_loon_files(ssot: dict, rep: Reporter) -> Tuple[Set[Tuple[str, str, str
         if "blackmatrix7" in u and any(x in u for x in ("/OpenAI/", "/Claude/", "/BardAI/")):
             rep.err(f"Loon [Remote Rule] still has active blackmatrix7 AI list: {u}")
 
-    # Check standalone rules/list/*.list syntax
     for slug in EXPECTED_AI_SLUGS:
         p = ROOT / "rules" / "list" / f"{slug}.list"
         seen_l = set()
@@ -364,7 +439,6 @@ def check_loon_files(ssot: dict, rep: Reporter) -> Tuple[Set[Tuple[str, str, str
                 rep.err(f"{p.relative_to(ROOT)}:{ln} duplicate rule {rt},{val}")
             seen_l.add((rt, val))
 
-    # Remote priority
     def first_idx(pred) -> int:
         for i, u in enumerate(remote_urls):
             if pred(u):
@@ -377,11 +451,11 @@ def check_loon_files(ssot: dict, rep: Reporter) -> Tuple[Set[Tuple[str, str, str
         if g_idx != -1 and idx_ai_max > g_idx:
             rep.err(f"Loon [Remote Rule] AI rule placed after {guard_name}")
 
-    # Check local [Rule]
     local_rules = sections.get("Rule", [])
     seen_all: Dict[Tuple[str, str], str] = {}
     ai_set: Set[Tuple[str, str, str]] = set()
     tiktok_set: Set[str] = set()
+    ordered_local: List[Tuple[str, str, str]] = []
     ai_policies = {ssot["policies"][c]["loon"] for c in GROUP_ORDER}
     cn_ai_values = {it["value"].lower() for it in ssot["categories"]["domestic_ai"]}
     geoip_idx = -1
@@ -409,6 +483,7 @@ def check_loon_files(ssot: dict, rep: Reporter) -> Tuple[Set[Tuple[str, str, str
         if (rt, val) in seen_all:
             rep.err(f"loon-ai.conf:{ln} duplicate rule {rt},{val}")
         seen_all[(rt, val)] = pol
+        ordered_local.append((rt, val, pol))
         if pol in ai_policies or (pol == "DIRECT" and val in cn_ai_values):
             ai_set.add((rt, val, pol))
             ai_last_idx = pos
@@ -420,11 +495,10 @@ def check_loon_files(ssot: dict, rep: Reporter) -> Tuple[Set[Tuple[str, str, str
     if final_idx != -1 and ai_last_idx > final_idx:
         rep.err("loon-ai.conf [Rule] AI rule placed after FINAL")
 
-    # MITM hostname must remain empty
     mitm_lines = [l for _, l in sections.get("MITM", [])]
     if "hostname =" not in mitm_lines and not any(re.match(r"^hostname\s*=\s*$", l) for l in mitm_lines):
         rep.err(f"loon-ai.conf [MITM] hostname is not empty: {mitm_lines}")
-    base_loon = parse_ini_sections(git_show("loon-ai.conf"), ("#", ";"))
+    base_loon = parse_ini_sections(git_show("loon-ai.conf", baseline_ref), ("#", ";"))
     if [l for _, l in sections.get("MITM", [])] != [l for _, l in base_loon.get("MITM", [])]:
         rep.err("loon-ai.conf [MITM] section changed from baseline!")
 
@@ -432,10 +506,10 @@ def check_loon_files(ssot: dict, rep: Reporter) -> Tuple[Set[Tuple[str, str, str
     if policy_names_only != base_pols:
         rep.err(f"loon-ai.conf policy groups changed: {base_pols} -> {policy_names_only}")
 
-    return ai_set, tiktok_set
+    return ai_set, tiktok_set, ordered_local
 
 
-def check_sr_files(ssot: dict, rep: Reporter) -> Tuple[Set[Tuple[str, str, str]], Set[str]]:
+def check_sr_files(ssot: dict, baseline_ref: str, rep: Reporter) -> Tuple[Set[Tuple[str, str, str]], Set[str], List[Tuple[str, str, str]]]:
     sr_path = ROOT / "shadowrocket-ai.conf"
     text = sr_path.read_text(encoding="utf-8")
     sections = parse_ini_sections(text, ("#", ";"))
@@ -452,6 +526,7 @@ def check_sr_files(ssot: dict, rep: Reporter) -> Tuple[Set[Tuple[str, str, str]]
     seen_all: Dict[Tuple[str, str], str] = {}
     ai_set: Set[Tuple[str, str, str]] = set()
     tiktok_set: Set[str] = set()
+    ordered_local: List[Tuple[str, str, str]] = []
     ai_policies = {ssot["policies"][c]["sr"] for c in GROUP_ORDER}
     cn_ai_values = {it["value"].lower() for it in ssot["categories"]["domestic_ai"]}
     first_guard = len(rules)
@@ -480,6 +555,7 @@ def check_sr_files(ssot: dict, rep: Reporter) -> Tuple[Set[Tuple[str, str, str]]
         if (rt, val) in seen_all:
             rep.err(f"shadowrocket-ai.conf:{ln} duplicate rule {rt},{val}")
         seen_all[(rt, val)] = pol
+        ordered_local.append((rt, val, pol))
         if pol in ai_policies:
             ai_set.add((rt, val, pol))
             ai_last_idx = pos
@@ -494,14 +570,14 @@ def check_sr_files(ssot: dict, rep: Reporter) -> Tuple[Set[Tuple[str, str, str]]
     if cn_ai_last_idx > first_guard:
         rep.err("shadowrocket-ai.conf domestic AI rule placed after China/GEOIP/FINAL")
 
-    base_sr = parse_ini_sections(git_show("shadowrocket-ai.conf"), ("#", ";"))
+    base_sr = parse_ini_sections(git_show("shadowrocket-ai.conf", baseline_ref), ("#", ";"))
     if [l for _, l in sections.get("MITM", [])] != [l for _, l in base_sr.get("MITM", [])]:
         rep.err("shadowrocket-ai.conf [MITM] section changed from baseline!")
     base_pols = [l.split("=", 1)[0].strip() for _, l in base_sr.get("Proxy Group", []) if "=" in l]
     if policy_names_only != base_pols:
         rep.err(f"shadowrocket-ai.conf policy groups changed: {base_pols} -> {policy_names_only}")
 
-    return ai_set, tiktok_set
+    return ai_set, tiktok_set, ordered_local
 
 
 def _load_yaml_dup_check(text: str, path_label: str, rep: Reporter) -> dict:
@@ -524,19 +600,17 @@ def _load_yaml_dup_check(text: str, path_label: str, rep: Reporter) -> dict:
     return yaml.load(text, Loader=UniqueKeyLoader)
 
 
-def check_clash_files(ssot: dict, rep: Reporter) -> Tuple[Set[Tuple[str, str, str]], Set[str]]:
+def check_clash_files(ssot: dict, baseline_ref: str, rep: Reporter) -> Tuple[Set[Tuple[str, str, str]], Set[str], List[Tuple[str, str, str]], dict]:
     clash_path = ROOT / "clash-ai.yaml"
     data = _load_yaml_dup_check(clash_path.read_text(encoding="utf-8"), "clash-ai.yaml", rep)
-    base_data = yaml.safe_load(git_show("clash-ai.yaml"))
+    base_data = yaml.safe_load(git_show("clash-ai.yaml", baseline_ref))
 
-    # Standalone clash yaml files
     for fname in ("ai-overseas.yaml", "ai-cn.yaml"):
         p = ROOT / "rules" / "clash" / fname
         d = _load_yaml_dup_check(p.read_text(encoding="utf-8"), str(p.relative_to(ROOT)), rep)
         if not isinstance(d, dict) or not isinstance(d.get("payload"), list):
             rep.err(f"{p.relative_to(ROOT)} missing payload list")
 
-    # Strategy groups unchanged
     cur_groups = [g["name"] for g in data.get("proxy-groups", [])]
     base_groups = [g["name"] for g in base_data.get("proxy-groups", [])]
     if cur_groups != base_groups:
@@ -549,6 +623,7 @@ def check_clash_files(ssot: dict, rep: Reporter) -> Tuple[Set[Tuple[str, str, st
     seen_all: Dict[Tuple[str, str], str] = {}
     ai_set: Set[Tuple[str, str, str]] = set()
     tiktok_set: Set[str] = set()
+    ordered_local: List[Tuple[str, str, str]] = []
     ai_policies = {ssot["policies"][c]["clash"] for c in GROUP_ORDER}
     cn_ai_values = {it["value"].lower() for it in ssot["categories"]["domestic_ai"]}
     pos_ai_cat_rs = -1
@@ -598,6 +673,7 @@ def check_clash_files(ssot: dict, rep: Reporter) -> Tuple[Set[Tuple[str, str, st
         if (rt, val) in seen_all:
             rep.err(f"clash-ai.yaml rule[{pos}] duplicate rule {rt},{val}")
         seen_all[(rt, val)] = pol
+        ordered_local.append((rt, val, pol))
         if pol in ai_policies:
             ai_set.add((rt, val, pol))
             ai_last_pos = pos
@@ -613,49 +689,299 @@ def check_clash_files(ssot: dict, rep: Reporter) -> Tuple[Set[Tuple[str, str, st
         if idx != -1 and cn_ai_last_pos > idx:
             rep.err(f"clash-ai.yaml domestic AI rule placed after {name}")
 
-    # DNS nameserver-policy coverage check
+    # Verify Mihomo ValidAndSplitDomain & policy ordering in nameserver-policy
     nsp = data.get("dns", {}).get("nameserver-policy", {})
-    overseas_dns_domains: Set[str] = set()
-    domestic_dns_domains: Set[str] = set()
-    for key_str, servers in nsp.items():
-        if key_str.startswith("rule-set:"):
+    nsp_keys = list(nsp.keys())
+    first_ruleset_idx = next((i for i, k in enumerate(nsp_keys) if k.startswith("rule-set:")), len(nsp_keys))
+    cn_dns_values = {it["value"].lower() for it in ssot["categories"]["domestic_ai"]}
+    for idx, key_str in enumerate(nsp_keys):
+        if key_str.startswith("rule-set:") or key_str.startswith("geosite:"):
             continue
+        for token in key_str.split(","):
+            ok, reason = mihomo_valid_and_split_domain(token)
+            if not ok:
+                rep.err(f"clash-ai.yaml nameserver-policy[{idx}] invalid Mihomo domain key '{token}': {reason}")
+            bare = token.strip().lower().lstrip("+.")
+            if bare in cn_dns_values and idx > first_ruleset_idx:
+                rep.err(f"clash-ai.yaml nameserver-policy domestic AI '{bare}' must appear before rule-set:* entries")
+            for cat in GROUP_ORDER:
+                for it in ssot["categories"][cat]:
+                    if it["type"] in ("DOMAIN", "DOMAIN-SUFFIX") and it["value"].lower() == bare and idx > first_ruleset_idx:
+                        rep.err(f"clash-ai.yaml nameserver-policy overseas AI '{bare}' must appear before rule-set:* entries")
+
+    # Sanity self-test: reject partial wildcard *-aiplatform.googleapis.com
+    ok_bad, _ = mihomo_valid_and_split_domain("*-aiplatform.googleapis.com")
+    if ok_bad:
+        rep.err("Internal error: mihomo_valid_and_split_domain failed to reject '*-aiplatform.googleapis.com'")
+
+    return ai_set, tiktok_set, ordered_local, data
+
+
+def fetch_metacubex_sets(rep: Reporter) -> Dict[str, Tuple[Set[str], Set[str]]]:
+    loaded: Dict[str, Tuple[Set[str], Set[str]]] = {}
+    for name, url in METACUBEX_MRS_SOURCES.items():
+        try:
+            txt = urllib.request.urlopen(url, timeout=20).read().decode("utf-8")
+        except Exception as exc:
+            rep.err(f"Failed to fetch MetaCubeX source '{name}' ({url}): {exc}")
+            continue
+        exact: Set[str] = set()
+        suf: Set[str] = set()
+        for raw in txt.splitlines():
+            s = raw.strip().lower()
+            if not s or s.startswith("#"):
+                continue
+            if s.startswith("+."):
+                suf.add(s[2:])
+            elif s.startswith("."):
+                suf.add(s[1:])
+            else:
+                exact.add(s)
+        loaded[name] = (exact, suf)
+    if loaded:
+        rep.note(f"Fetched {len(loaded)} MetaCubeX upstream geosite .list files for combined DNS/rule audit.")
+    return loaded
+
+
+def domain_in_geosite(domain: str, exact: Set[str], suf: Set[str]) -> bool:
+    d = domain.lower()
+    if d in exact or d in suf:
+        return True
+    parts = d.split(".")
+    for i in range(1, len(parts) - 1):
+        if ".".join(parts[i:]) in suf:
+            return True
+    return False
+
+
+def evaluate_clash_dns(domain: str, nsp: dict, remote_sets: Optional[Dict[str, Tuple[Set[str], Set[str]]]]) -> Tuple[str, str, str]:
+    """Return (state, matched_rule, upstream_kind).
+
+    state: 'explicit' | 'remote_inherited' | 'remote_unverified' | 'unknown'
+    upstream_kind: 'overseas' | 'domestic' | 'none'
+    """
+    for key_str, servers in nsp.items():
         is_overseas = any("1.1.1.1" in s or "8.8.8.8" in s for s in servers)
         is_domestic = any("120.53.53.53" in s or "223.5.5.5" in s for s in servers)
+        kind = "overseas" if is_overseas else ("domestic" if is_domestic else "other")
+        if key_str.startswith("rule-set:"):
+            rs_names = [x.strip() for x in key_str[9:].split(",")]
+            if remote_sets is None:
+                continue
+            for rs in rs_names:
+                if rs in remote_sets and domain_in_geosite(domain, *remote_sets[rs]):
+                    return ("remote_inherited", f"rule-set:{rs}", kind)
+            continue
         for token in key_str.split(","):
-            t = token.strip().lower()
-            if t.startswith("+."):
-                t = t[2:]
-            if is_overseas:
-                overseas_dns_domains.add(t)
-            if is_domestic:
-                domestic_dns_domains.add(t)
+            if domain_matches_mihomo_key(domain, token):
+                return ("explicit", token.strip(), kind)
+    if remote_sets is None:
+        return ("remote_unverified", "未启用 --check-remote-mrs（离线模式未核实远程 rule-set）", "none")
+    return ("unknown", "none", "none")
+
+
+def check_clash_dns_coverage(
+    ssot: dict,
+    clash_data: dict,
+    remote_sets: Optional[Dict[str, Tuple[Set[str], Set[str]]]],
+    rep: Reporter,
+) -> dict:
+    nsp = clash_data.get("dns", {}).get("nameserver-policy", {})
+    summary = {
+        "overseas_explicit": 0,
+        "domestic_explicit": 0,
+        "vertex_results": [],
+        "openaimerge_neg_results": [],
+        "remote_only_gap_in_inline": [],
+        "inline_only_overseas": [],
+        "dual_covered_overseas": [],
+        "domestic_mrs_overlap": [],
+    }
 
     for cat, items in ssot["categories"].items():
         for it in items:
             if it["type"] not in {"DOMAIN-SUFFIX", "DOMAIN"}:
                 continue
             val = it["value"].lower()
-            if it["dns_mode"] == "overseas" and val not in overseas_dns_domains:
-                rep.err(f"clash-ai.yaml nameserver-policy missing overseas DoH for {val}")
-            if it["dns_mode"] == "domestic":
-                if val not in domestic_dns_domains:
-                    rep.err(f"clash-ai.yaml nameserver-policy missing domestic DoH for {val}")
-                if val in overseas_dns_domains:
-                    rep.err(f"clash-ai.yaml nameserver-policy wrongly routes domestic AI {val} to overseas DoH")
+            state, matched, kind = evaluate_clash_dns(val, nsp, remote_sets)
+            if it["dns_mode"] == "overseas":
+                if state != "explicit" or kind != "overseas":
+                    rep.err(f"clash-ai.yaml nameserver-policy missing explicit overseas DoH for {val} (got {state}, {kind}, {matched})")
+                else:
+                    summary["overseas_explicit"] += 1
+            elif it["dns_mode"] == "domestic":
+                if state != "explicit" or kind != "domestic":
+                    rep.err(f"clash-ai.yaml nameserver-policy missing explicit domestic DoH for {val} (got {state}, {kind}, {matched})")
+                else:
+                    summary["domestic_explicit"] += 1
 
-    # Check TikTok extra domains in DNS policy
+            if remote_sets is not None:
+                if cat == "domestic_ai":
+                    hits = [k for k in ("cn-domains", "geolocation-cn", "category-ai-!cn", "google") if k in remote_sets and domain_in_geosite(val, *remote_sets[k])]
+                    summary["domestic_mrs_overlap"].append((val, hits))
+                else:
+                    hits = [k for k in ("category-ai-!cn", "openai", "google") if k in remote_sets and domain_in_geosite(val, *remote_sets[k])]
+                    if hits:
+                        summary["dual_covered_overseas"].append((cat, val, hits))
+                    else:
+                        summary["inline_only_overseas"].append((cat, val))
+
+    # Vertex AI regional endpoints effective DNS check
+    for dom in VERTEX_REGIONAL_SAMPLES:
+        state, matched, kind = evaluate_clash_dns(dom, nsp, remote_sets)
+        if remote_sets is not None:
+            if state != "remote_inherited" or kind != "overseas":
+                rep.err(f"Vertex regional endpoint {dom} expected remote_inherited overseas DNS, got ({state}, {matched}, {kind})")
+        summary["vertex_results"].append((dom, state, matched, kind))
+
+    # Negative check for narrowed openaimerge.com
+    for dom in ("openaimerge.com", "other.openaimerge.com"):
+        state, matched, kind = evaluate_clash_dns(dom, nsp, remote_sets)
+        if state == "explicit":
+            rep.err(f"Narrowed domain {dom} must NOT have explicit DNS policy (got {matched})")
+        summary["openaimerge_neg_results"].append((dom, state, matched, kind))
+
+    # TikTok extra domains must exist explicitly in nameserver-policy AND resolve to overseas DoH
+    explicit_keys = set()
+    for key_str in nsp:
+        if not key_str.startswith(("rule-set:", "geosite:")):
+            for tok in key_str.split(","):
+                explicit_keys.add(tok.strip().lower().removeprefix("+."))
     for x in ssot.get("tiktok_extra_domains", []):
-        if x["value"].lower() not in overseas_dns_domains:
-            rep.err(f"clash-ai.yaml nameserver-policy missing overseas DoH for TikTok extra {x['value']}")
+        tv = x["value"].lower()
+        if tv not in explicit_keys:
+            rep.err(f"clash-ai.yaml nameserver-policy missing explicit entry for TikTok extra {x['value']}")
+        if remote_sets is not None:
+            state, matched, kind = evaluate_clash_dns(tv, nsp, remote_sets)
+            if state not in {"explicit", "remote_inherited"} or kind != "overseas":
+                rep.err(f"clash-ai.yaml nameserver-policy TikTok extra {x['value']} did not resolve to overseas DoH (got {state}, {matched}, {kind})")
 
-    return ai_set, tiktok_set
+    rep.note(
+        f"Clash DNS check passed: overseas_explicit={summary['overseas_explicit']}, "
+        f"domestic_explicit={summary['domestic_explicit']}, "
+        f"mode={'online(--check-remote-mrs)' if remote_sets is not None else 'offline'}."
+    )
+    return summary
 
 
-def check_exchange_unchanged(rep: Reporter) -> None:
+def check_routing_test_cases(
+    ssot: dict,
+    client_rules: Dict[str, List[Tuple[str, str, str]]],
+    rep: Reporter,
+) -> List[Tuple[str, str, str, str]]:
+    """Run positive, negative, and documented keyword-boundary tests across all 4 clients."""
+    ai_policies_by_cli = {
+        cli: {ssot["policies"][c][cli] for c in GROUP_ORDER}
+        for cli in ("qx", "loon", "sr", "clash")
+    }
+    cn_policy_by_cli = {
+        cli: ssot["policies"]["domestic_ai"][cli]
+        for cli in ("qx", "loon", "sr", "clash")
+    }
+
+    # (domain, expected_cat_or_kind, description)
+    # expected_cat_or_kind: logical category key in ssot['policies'], OR 'tiktok', OR 'none_ai', OR 'boundary_keyword_hit'
+    cases: List[Tuple[str, str, str]] = [
+        # Vertex AI regional & global
+        ("us-central1-aiplatform.googleapis.com", "gemini", "Vertex AI 美中区域端点（经 -aiplatform.googleapis.com 关键词命中）"),
+        ("asia-northeast1-aiplatform.googleapis.com", "gemini", "Vertex AI 东京区域端点（关键词命中）"),
+        ("europe-west4-aiplatform.googleapis.com", "gemini", "Vertex AI 欧洲区域端点（关键词命中）"),
+        ("global-aiplatform.googleapis.com", "gemini", "Vertex AI global 前缀端点（关键词命中）"),
+        ("aiplatform.googleapis.com", "gemini", "Vertex AI 全局端点（DOMAIN-SUFFIX 命中）"),
+        # OpenAI minimal scope for openaimerge.com
+        ("cdn.openaimerge.com", "openai", "OpenAI 官方 CDN 子域（精确 DOMAIN）"),
+        ("openaimerge.com", "none_ai", "收窄反例：openaimerge.com 根域不应命中 AI"),
+        ("other.openaimerge.com", "none_ai", "收窄反例：未核实子域不应命中 AI"),
+        # Core AI toolchain positives
+        ("api.openai.com", "openai", "OpenAI API / Codex CLI"),
+        ("chatgpt.livekit.cloud", "openai", "ChatGPT LiveKit 语音"),
+        ("w1.claudemcpcontent.com", "claude", "Claude Code MCP Apps 动态沙箱"),
+        ("claude.app", "claude", "Claude 应用域名"),
+        ("antigravity.google", "antigravity", "Google Antigravity 官网/OAuth"),
+        ("daily-cloudcode-pa.googleapis.com", "antigravity", "Antigravity / Cloud Code 官方生产端点"),
+        ("flow.google.com", "google_creative", "Google Flow（Veo / Nano Banana）"),
+        ("aisandbox-pa.googleapis.com", "google_creative", "Flow / Veo 媒体生成后端"),
+        ("colaboratory.googleapis.com", "google_colab", "Colab 托管 MCP / CLI API"),
+        ("s1.colab.googleusercontent.com", "google_colab", "Colab 沙箱子域"),
+        ("copilot.cloud.microsoft", "copilot", "Microsoft 365 Copilot"),
+        ("default.exp-tas.com", "copilot", "VS Code / Copilot 实验服务"),
+        ("openrouter.ai", "other_ai", "OpenRouter API 网关"),
+        ("api.elevenlabs.io", "other_ai", "ElevenLabs API"),
+        ("api.dev.runwayml.com", "other_ai", "Runway API"),
+        ("x.replicate.delivery", "other_ai", "Replicate 输出 CDN"),
+        ("ai.com", "other_ai", "ai.com 已从 OpenAI 迁至 OtherAI"),
+        # Domestic AI direct positives vs international negatives
+        ("deepseek.com", "domestic_ai", "DeepSeek 直连"),
+        ("api.deepseek.com", "domestic_ai", "DeepSeek API 直连"),
+        ("kimi.com", "domestic_ai", "Kimi 国内版直连"),
+        ("moonshot.cn", "domestic_ai", "Moonshot 国内平台直连"),
+        ("minimaxi.com", "domestic_ai", "MiniMax 国内版直连"),
+        ("tongyi.com", "domestic_ai", "通义国内版直连"),
+        ("qianwen.com", "domestic_ai", "千问国内版直连"),
+        ("doubao.com", "domestic_ai", "豆包国内版直连"),
+        ("bigmodel.cn", "domestic_ai", "智谱开放平台直连"),
+        ("kimi.ai", "not_domestic_ai", "反例：Kimi 国际版不命中本地国产直连"),
+        ("moonshot.ai", "not_domestic_ai", "反例：Moonshot 国际版不命中本地国产直连"),
+        ("minimax.io", "not_domestic_ai", "反例：MiniMax 国际版不命中本地国产直连"),
+        ("qwen.ai", "not_domestic_ai", "反例：Qwen 国际版不命中本地国产直连"),
+        # Anti-overmatch negatives
+        ("www.googleapis.com", "none_ai", "反例：普通 Google API 不应命中 AI"),
+        ("accounts.google.com", "none_ai", "反例：Google 账号域不应命中 AI"),
+        ("storage.googleapis.com", "none_ai", "反例：通用 GCS 不应命中 AI"),
+        ("lh3.googleusercontent.com", "none_ai", "反例：Google 头像域不应命中 AI"),
+        ("not-colab.googleusercontent.com", "none_ai", "反例：非 Colab 沙箱子域不应命中 AI"),
+        ("daily-cloudcode-pa.sandbox.googleapis.com", "none_ai", "反例：sandbox 测试域已排除"),
+        ("autopush-cloudcode-pa.sandbox.googleapis.com", "none_ai", "反例：autopush 测试域已排除"),
+        ("my-aiplatform.example.com", "none_ai", "反例：无关域名不应命中 AI"),
+        ("aiplatform.example.com", "none_ai", "反例：无关域名不应命中 AI"),
+        ("sentry.io", "none_ai", "反例：通用监控 SDK 已剔除"),
+        ("stripe.com", "none_ai", "反例：通用支付网关已剔除"),
+        ("auth0.com", "none_ai", "反例：通用认证 SaaS 已剔除"),
+        ("intercom.io", "none_ai", "反例：通用客服 SDK 已剔除"),
+        ("sora.com", "none_ai", "反例：已停运域名已移除"),
+        # Known keyword substring boundary (transparently asserted & documented)
+        ("x-aiplatform.googleapis.com.evil.com", "boundary_keyword_hit", "已知子串边界：确认 -aiplatform.googleapis.com 为关键词匹配"),
+        # TikTok extra positives
+        ("shop.tiktokshop.com", "tiktok", "TikTok Shop 主域"),
+        ("tiktokglobalshop.com", "tiktok", "TikTok Global Shop"),
+        ("a.byteicdn.com", "tiktok", "TikTok Akamai CDN"),
+        ("tik-tok.com", "tiktok", "TikTok 备用域"),
+    ]
+
+    report_rows: List[Tuple[str, str, str, str]] = []
+    for dom, exp, desc in cases:
+        matched_summary = []
+        for cli in ("qx", "sr", "loon", "clash"):
+            hit = match_rule_list(dom, client_rules[cli])
+            hit_pol = hit[2] if hit else None
+            hit_rule = f"{hit[0]},{hit[1]}" if hit else "NONE"
+            all_ai_pols = ai_policies_by_cli[cli] | {cn_policy_by_cli[cli]}
+            ok = False
+            if exp == "none_ai":
+                ok = hit_pol is None or hit_pol not in all_ai_pols
+            elif exp == "not_domestic_ai":
+                ok = hit_pol != cn_policy_by_cli[cli]
+            elif exp == "tiktok":
+                ok = hit_pol is not None and "TikTok" in hit_pol
+            elif exp == "boundary_keyword_hit":
+                ok = hit is not None and hit[0] == "DOMAIN-KEYWORD" and hit[1] == "-aiplatform.googleapis.com"
+            else:
+                expected_pol = ssot["policies"][exp][cli]
+                ok = hit_pol == expected_pol
+            if not ok:
+                rep.err(f"Routing test FAILED [{cli}] {dom} ({desc}): expected={exp}, got=({hit_rule} -> {hit_pol})")
+            matched_summary.append(hit_rule)
+        # Keep representative rule (identical across clients)
+        report_rows.append((dom, exp, matched_summary[0], desc))
+
+    rep.note(f"Routing test engine passed: {len(cases)} cases × 4 clients = {len(cases) * 4} assertions.")
+    return report_rows
+
+
+def check_exchange_unchanged(baseline_ref: str, rep: Reporter) -> None:
     for fname in ("exchange.list", "exchange-qx.list"):
         cur = (ROOT / fname).read_text(encoding="utf-8").replace("\r\n", "\n")
-        base = git_show(fname)
+        base = git_show(fname, baseline_ref)
         if cur != base:
             rep.err(f"Exchange list unexpectedly modified: {fname}")
 
@@ -671,9 +997,48 @@ def check_exchange_unchanged(rep: Reporter) -> None:
 
     for fname in ("quantumultx-ai.conf", "loon-ai.conf", "shadowrocket-ai.conf", "clash-ai.yaml"):
         cur_lines = extract_exchange_lines((ROOT / fname).read_text(encoding="utf-8"))
-        base_lines = extract_exchange_lines(git_show(fname))
+        base_lines = extract_exchange_lines(git_show(fname, baseline_ref))
         if cur_lines != base_lines:
-            rep.err(f"{fname} inline exchange rules changed vs baseline {BASELINE_REF}!")
+            rep.err(f"{fname} inline exchange rules changed vs baseline {baseline_ref}!")
+
+
+def check_secret_hygiene(rep: Reporter) -> None:
+    scan_targets = [
+        ROOT / "quantumultx-ai.conf",
+        ROOT / "loon-ai.conf",
+        ROOT / "shadowrocket-ai.conf",
+        ROOT / "clash-ai.yaml",
+        ROOT / "tiktok.list",
+        ROOT / "tiktok-qx.list",
+        ROOT / "exchange.list",
+        ROOT / "exchange-qx.list",
+        SSOT_PATH,
+        ROOT / "scripts" / "generate_ai_rules.py",
+        ROOT / "scripts" / "validate_rules.py",
+    ]
+    for slug in EXPECTED_AI_SLUGS:
+        scan_targets.append(ROOT / "rules" / "qx" / f"{slug}.list")
+        scan_targets.append(ROOT / "rules" / "list" / f"{slug}.list")
+    scan_targets.extend([ROOT / "rules" / "clash" / "ai-overseas.yaml", ROOT / "rules" / "clash" / "ai-cn.yaml"])
+
+    secret_patterns = [
+        ("proxy-uri", re.compile(r"(?i)(vmess|vless|trojan|hysteria2?|tuic)://[A-Za-z0-9@._:-]{8,}")),
+        ("ss-uri", re.compile(r"(?i)\bss://[A-Za-z0-9+/=_-]{12,}")),
+        ("openai-key", re.compile(r"\bsk-[A-Za-z0-9_-]{20,}")),
+        ("github-token", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}")),
+        ("google-api-key", re.compile(r"\bAIza[0-9A-Za-z_-]{30,}")),
+        ("private-key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+    ]
+    for p in scan_targets:
+        text = p.read_text(encoding="utf-8")
+        for label, pat in secret_patterns:
+            if pat.search(text):
+                rep.err(f"Secret/credential leakage detected ({label}) in {p.relative_to(ROOT)}")
+
+    clash_text = (ROOT / "clash-ai.yaml").read_text(encoding="utf-8")
+    if "在此粘贴你的订阅链接1" not in clash_text:
+        rep.err("clash-ai.yaml subscription placeholder unexpectedly altered!")
+    rep.note(f"Secret/subscription hygiene passed ({len(scan_targets)} files scanned).")
 
 
 def check_encoding_and_eol(rep: Reporter) -> None:
@@ -690,6 +1055,12 @@ def check_encoding_and_eol(rep: Reporter) -> None:
         ROOT / "rules" / "clash" / "ai-overseas.yaml",
         ROOT / "rules" / "clash" / "ai-cn.yaml",
     ]
+    ci_path = ROOT / ".github" / "workflows" / "ci.yml"
+    if ci_path.exists():
+        paths.append(ci_path)
+    readme_path = ROOT / "README.md"
+    if readme_path.exists():
+        paths.append(readme_path)
     for slug in EXPECTED_AI_SLUGS:
         paths.append(ROOT / "rules" / "qx" / f"{slug}.list")
         paths.append(ROOT / "rules" / "list" / f"{slug}.list")
@@ -710,7 +1081,6 @@ def check_parity_and_conflicts(
     tiktok_sets: Dict[str, Set[str]],
     rep: Reporter,
 ) -> None:
-    # Build expected normalized (type, value, logical_cat)
     expected_by_client: Dict[str, Set[Tuple[str, str, str]]] = {k: set() for k in ("qx", "loon", "sr", "clash")}
     for cat, items in ssot["categories"].items():
         for it in items:
@@ -730,7 +1100,6 @@ def check_parity_and_conflicts(
         if extra:
             rep.err(f"{cli} has unexpected AI rules: {sorted(extra)[:5]}")
 
-    # Cross-client domain-set parity ignoring policy name
     def dom_set(s: Set[Tuple[str, str, str]]) -> Set[Tuple[str, str]]:
         return {(rt, val) for rt, val, _ in s}
 
@@ -739,7 +1108,6 @@ def check_parity_and_conflicts(
         if dom_set(s) != base_ds:
             rep.err(f"Cross-client AI rule set mismatch between QX and {cli}")
 
-    # TikTok parity
     tk_list = {
         line.split(",", 1)[1].strip().lower()
         for line in (ROOT / "tiktok.list").read_text(encoding="utf-8").splitlines()
@@ -758,7 +1126,6 @@ def check_parity_and_conflicts(
     if len(tk_list) != 22:
         rep.err(f"Expected 22 TikTok supplement domains, got {len(tk_list)}")
 
-    # Check cross-policy conflict between AI and TikTok / Exchange
     ex_vals = {
         line.split(",")[1].strip().lower()
         for line in (ROOT / "exchange.list").read_text(encoding="utf-8").splitlines()
@@ -773,24 +1140,24 @@ def check_parity_and_conflicts(
         rep.err(f"Conflict between TikTok and Exchange domains: {inter}")
 
 
-def count_baseline_ai_rules() -> Dict[str, int]:
+def count_baseline_ai_rules(baseline_ref: str) -> Dict[str, int]:
     counts: Dict[str, int] = {}
-    qx_base = parse_ini_sections(git_show("quantumultx-ai.conf"), (";", "#"))
+    qx_base = parse_ini_sections(git_show("quantumultx-ai.conf", baseline_ref), (";", "#"))
     counts["qx"] = sum(
         1 for _, l in qx_base.get("filter_local", [])
         if any(p in l for p in ("🧠 Claude", "💎 Gemini", "🤖 OpenAI", "🛠 Copilot", "🔮 OtherAI"))
     )
-    loon_base = parse_ini_sections(git_show("loon-ai.conf"), ("#", ";"))
+    loon_base = parse_ini_sections(git_show("loon-ai.conf", baseline_ref), ("#", ";"))
     counts["loon"] = sum(
         1 for _, l in loon_base.get("Rule", [])
         if any(p in l for p in ("🧠 Claude", "💎 Gemini", "🤖 OpenAI", "🛠 Copilot", "🔮 OtherAI"))
     )
-    sr_base = parse_ini_sections(git_show("shadowrocket-ai.conf"), ("#", ";"))
+    sr_base = parse_ini_sections(git_show("shadowrocket-ai.conf", baseline_ref), ("#", ";"))
     counts["sr"] = sum(
         1 for _, l in sr_base.get("Rule", [])
         if any(l.endswith(f",{p}") or f",{p}," in l for p in ("Claude", "Gemini", "OpenAI", "Copilot", "OtherAI"))
     )
-    clash_base = yaml.safe_load(git_show("clash-ai.yaml"))
+    clash_base = yaml.safe_load(git_show("clash-ai.yaml", baseline_ref))
     counts["clash"] = sum(
         1 for l in clash_base.get("rules", [])
         if ",🤖 AI 服务" in l and not l.startswith("RULE-SET,")
@@ -798,8 +1165,16 @@ def count_baseline_ai_rules() -> Dict[str, int]:
     return counts
 
 
-def generate_report(ssot: dict, report_path: Path, rep: Reporter) -> None:
-    base_counts = count_baseline_ai_rules()
+def generate_report(
+    ssot: dict,
+    baseline_ref: str,
+    report_path: Path,
+    dns_summary: dict,
+    test_rows: List[Tuple[str, str, str, str]],
+    remote_checked: bool,
+    rep: Reporter,
+) -> None:
+    base_counts = count_baseline_ai_rules(baseline_ref)
     total_ssot = sum(len(v) for v in ssot["categories"].values())
     overseas_total = sum(len(ssot["categories"][c]) for c in GROUP_ORDER)
     domestic_total = len(ssot["categories"]["domestic_ai"])
@@ -807,10 +1182,11 @@ def generate_report(ssot: dict, report_path: Path, rep: Reporter) -> None:
     lines = [
         "# ming-box 统一 AI 规则源（SSOT）实施与验收审计报告",
         "",
-        f"- **基线提交**：`{BASELINE_REF}`（本地保护分支 `backup/pre-ai-ssot` 与 `main` 均保留在 `{BASELINE_REF}`）",
+        f"- **基线提交**：`{baseline_ref}`（本地保护分支 `backup/pre-ai-ssot` 与 `main` 均保留在 `{baseline_ref}`）",
         "- **单一规则源**：[ai-ssot.json](file:///C:/Users/suming/.newmax/workspace/xiangfa/ming-box/rules/ai-ssot.json)",
         "- **确定性生成器**：[generate_ai_rules.py](file:///C:/Users/suming/.newmax/workspace/xiangfa/ming-box/scripts/generate_ai_rules.py)",
         "- **自动化校验脚本**：[validate_rules.py](file:///C:/Users/suming/.newmax/workspace/xiangfa/ming-box/scripts/validate_rules.py)",
+        f"- **远程 `.mrs` 核查模式**：{'已在线拉取 MetaCubeX `.list` 源实证' if remote_checked else '离线模式（未拉取远程 `.list`）'}",
         f"- **静态验收结果**：{'✅ 全部通过（0 错误）' if not rep.errors else f'❌ 存在 {len(rep.errors)} 个错误'}",
         "",
         "## 一、四端改动统计",
@@ -820,7 +1196,7 @@ def generate_report(ssot: dict, report_path: Path, rep: Reporter) -> None:
         f"| `quantumultx-ai.conf` | {base_counts['qx']} | {total_ssot} | {overseas_total} | {domestic_total} | 停用 bm7 旧 3 条；启用自托管 6 条 | 18 → 22 | 零变更 |",
         f"| `loon-ai.conf` | {base_counts['loon']} | {total_ssot} | {overseas_total} | {domestic_total} | 停用 bm7 旧 3 条；启用自托管 6 条 | 18 → 22 | 零变更（hostname 为空） |",
         f"| `shadowrocket-ai.conf` | {base_counts['sr']} | {total_ssot} | {overseas_total} | {domestic_total} | 原无 bm7 远程 AI；保持纯本地轻量 | 18 → 22 | 零变更 |",
-        f"| `clash-ai.yaml` | {base_counts['clash']} | {total_ssot} | {overseas_total} | {domestic_total} | 保留 MetaCubeX `.mrs`；同步 DNS 策略 | 18 → 22 | 零变更 |",
+        f"| `clash-ai.yaml` | {base_counts['clash']} | {total_ssot} | {overseas_total} | {domestic_total} | 保留 MetaCubeX `.mrs`；显式 AI DNS 已前置最高优先级 | 18 → 22 | 零变更 |",
         "",
         "### 逻辑分组分布（共 9 组，复用现有前端策略组）",
         "",
@@ -858,7 +1234,96 @@ def generate_report(ssot: dict, report_path: Path, rep: Reporter) -> None:
 
     lines.extend([
         "",
-        "## 三、本地原有规则移除 / 清理清单",
+        "## 三、边界规则来源与保留依据",
+        "",
+        "| 规则 | 所属分组 | 决策 | 来源 | 保留/收窄依据与已知边界 |",
+        "| :--- | :--- | :--- | :--- | :--- |",
+    ])
+    for note in ssot.get("borderline_retention_notes", []):
+        lines.append(f"| `{note['rule']}` | `{note['category']}` | {note['decision']} | {note['source']} | {note['rationale']} |")
+
+    lines.extend([
+        "",
+        "## 四、四端规则匹配正反例与边界测试结果",
+        "",
+        f"共执行 **{len(test_rows)} 组用例 × 4 端 = {len(test_rows) * 4} 次断言**（模拟各端真实规则顺序与语法映射）。",
+        "",
+        "| 测试域名 | 预期 | 命中规则 | 说明 |",
+        "| :--- | :--- | :--- | :--- |",
+    ])
+    for dom, exp, rule_hit, desc in test_rows:
+        lines.append(f"| `{dom}` | `{exp}` | `{rule_hit}` | {desc} |")
+
+    lines.extend([
+        "",
+        "## 五、Clash 内联规则 / 远程 `.mrs` / DNS 策略最终组合效果",
+        "",
+        "> 经核查 Mihomo 源码（`config/config.go`、`dns/resolver.go`、`component/trie/domain.go`）：",
+        "> 1. `dns.nameserver-policy` 为有序 Map，严格自上而下**首个命中即终止**；本轮已将显式国产 AI 与显式海外 AI DNS 区块前置到所有 `rule-set:*` **之前**。",
+        "> 2. Mihomo `ValidAndSplitDomain` 严格拒绝段内部分通配符（例如 `*-aiplatform.googleapis.com`），因此区域端点 DNS 不写入显式关键词，而是由 `rule-set:google` 远程继承覆盖。",
+        "",
+        "### DNS 覆盖三态分层",
+        "",
+        f"- **显式覆盖（Explicit）**：海外 AI **{dns_summary['overseas_explicit']}** 条（走 `1.1.1.1`/`8.8.8.8` DoH）、国产 AI **{dns_summary['domestic_explicit']}** 条（走 `120.53.53.53`/`223.5.5.5` DoH），均排在 `rule-set:*` 之前。",
+        "- **远程继承覆盖（Remote-Inherited）**：Vertex AI 区域端点样本结果如下：",
+        "",
+        "| 域名 | DNS 覆盖状态 | 命中条目 | 上游方向 |",
+        "| :--- | :--- | :--- | :--- |",
+    ])
+    for dom, state, matched, kind in dns_summary["vertex_results"]:
+        lines.append(f"| `{dom}` | `{state}` | `{matched}` | `{kind}` |")
+
+    lines.append("")
+    lines.append("### `openaimerge.com` 收窄后 DNS 状态")
+    lines.append("")
+    lines.append("| 域名 | DNS 覆盖状态 | 命中条目 | 上游方向 |")
+    lines.append("| :--- | :--- | :--- | :--- |")
+    for dom, state, matched, kind in dns_summary["openaimerge_neg_results"]:
+        lines.append(f"| `{dom}` | `{state}` | `{matched}` | `{kind}` |")
+
+    if remote_checked:
+        lines.extend([
+            "",
+            f"### 内联规则 vs MetaCubeX `.mrs` 远程规则集重叠（在线实证）",
+            "",
+            f"- **双层覆盖（内联 + 远程 `.mrs`）**：**{len(dns_summary['dual_covered_overseas'])}** 条海外 AI 域名。",
+            f"- **仅靠内联显式覆盖（远程 `.mrs` 未收录，不可移除内联）**：**{len(dns_summary['inline_only_overseas'])}** 条：",
+            "",
+            "| 分组 | 域名 |",
+            "| :--- | :--- |",
+        ])
+        for cat, val in dns_summary["inline_only_overseas"]:
+            lines.append(f"| `{cat}` | `{val}` |")
+        lines.extend([
+            "",
+            "- **国产 AI 域名与远程 `.mrs` 关系（均确认未被 `category-ai-!cn` 误收）**：",
+            "",
+            "| 域名 | 命中的远程 `.mrs` |",
+            "| :--- | :--- |",
+        ])
+        for val, hits in dns_summary["domestic_mrs_overlap"]:
+            lines.append(f"| `{val}` | `{', '.join(hits) if hits else 'NONE'}` |")
+    else:
+        lines.extend([
+            "",
+            "> 本次报告生成未开启 `--check-remote-mrs`，远程 `.mrs` 继承关系标注为 `remote_unverified`；CI 中会自动启用 `--check-remote-mrs` 核实。",
+        ])
+
+    lines.extend([
+        "",
+        "## 六、Quantumult X 与 Loon 本地内联 / 远程规则共存专项核查",
+        "",
+        "| 核查维度 | Quantumult X（`[filter_remote]` + `[filter_local]`） | Loon（`[Rule]` + `[Remote Rule]`） |",
+        "| :--- | :--- | :--- |",
+        "| **实际优先级** | 官方文档及社区资料多描述 `[filter_local] > [filter_remote] > FINAL`；**但仓库既有真机维护经验曾标注按 `[filter_remote] > [filter_local]` 排查（待真机抓包确认）** | 官方文档明确：`[Rule]`（本地）> `[Remote Rule]`（远程）> `FINAL`；域名规则先于 `GEOIP` |",
+        "| **更新覆盖** | 远程 `update-interval=86400` 自动刷新；修改 SSOT 后若只刷新远程、不重导主配置，**本地内联块会保持旧版** | 仅刷新远程订阅时，**无法覆盖已有本地 `[Rule]` 同名条目**；必须同步更新主配置 |",
+        "| **删除后残留** | 若从 SSOT 删除域名且仅更新远程，本地内联块中旧规则仍会残留，直至重导主配置 | 若从 SSOT 删除域名且仅更新远程，**本地 `[Rule]` 旧规则会继续命中生效（高优先级残留）** |",
+        "| **远程失效/404** | 若客户端实际按 `[filter_remote] > [filter_local]` 或首载无缓存，远程 AI 404 时 **`Google.list`/`Microsoft.list`/`GitHub.list`/`China.list` 会提前拦截对应子域，不能假设本地内联必然完整兜底** | 有本地 `[Rule]` 同源规则时可继续匹配本地；但需注意**若两者版本不一致，仍以本地为准** |",
+        "| **首次加载行为** | 首次导入配置时若远程 URL 尚未合入 `main`（返回 404），对应远程列表为空，依赖本地内联块；待合入 `main` 并手动「更新远程资源」后方能完成双端同步 | 首次导入配置时即使远程 404，本地 `[Rule]` 会立即生效；待合入 `main` 后更新远程资源即可保持一致 |",
+        "",
+        "**运维结论**：保留当前“同源本地 + 远程”结构期间，每次修改 `rules/ai-ssot.json` 并重新生成后，**不要仅依赖远程刷新**，应在合入 `main` 后同步重新导入主配置（或在 App 内同时更新主配置与远程资源），避免新旧规则残留冲突。",
+        "",
+        "## 七、本地原有规则移除 / 清理清单",
         "",
         "| 原规则 | 原分组 | 处置理由 |",
         "| :--- | :--- | :--- |",
@@ -868,7 +1333,7 @@ def generate_report(ssot: dict, report_path: Path, rep: Reporter) -> None:
 
     lines.extend([
         "",
-        "## 四、`blackmatrix7` 旧 AI 远程列表完整展开与差异（共 48 条）",
+        "## 八、`blackmatrix7` 旧 AI 远程列表完整展开与差异（共 48 条）",
         "",
         "> QX 与 Loon 原引用的 `blackmatrix7/ios_rule_script` AI 列表均停更于 `2025-06-06`。完成自有 SSOT 全覆盖后已注释停用，避免通用 SDK/支付/整段 Vultr ASN 误分流。",
         "",
@@ -885,36 +1350,28 @@ def generate_report(ssot: dict, report_path: Path, rep: Reporter) -> None:
         lines.append("")
 
     lines.extend([
-        "## 五、潜在误伤与防护边界",
-        "",
-        "- **已规避的高风险项**：未引入 `sentry.io`、`stripe.com`、`auth0.com`、`intercom.io`、`datadoghq.com`、`statsigapi.net`、`featuregates.org`、`segment.io`、`algolia.net`、`launchdarkly.com`、`identrust.com`、`challenges.cloudflare.com`、`hcaptcha.com`、`workos.com`、`cdn.usefathom.com`、`IP-ASN,20473`（Vultr 全段）、`HOST-KEYWORD,openai`、`DOMAIN-KEYWORD,generativelanguage`、`host-keyword,antigravity` 及测试环境 `sandbox`/`autopush`/`copilot-stg`。",
-        "- **需关注的低概率边界**：",
-        "  1. `host.livekit.cloud` / `turn.livekit.cloud` 为 LiveKit 托管域；若其它海外 App 也使用 LiveKit 语音，会随 OpenAI 节点代理（不影响国内直连主流量，可在发现异常时回退）。",
-        "  2. `-aiplatform.googleapis.com` 关键词仅匹配包含 `-aiplatform.googleapis.com` 的 Vertex AI 区域端点，不会匹配普通 Google API。",
-        "  3. `default.exp-tas.com`（原基线保留）为 VS Code 实验分流服务；如非 Copilot 强依赖，未来可按真机抓包决定是否下线。",
-        "  4. **推送前提醒**：QX 与 Loon `[filter_remote]`/`[Remote Rule]` 引用了 `raw.githubusercontent.com/wsuming97/ming.box/main/rules/...`；在用户确认合并并推送至 `main` 之前，这两个 App 拉取新远程 URL 会返回 404，此时由四端已注入的本地内联块完全兜底。",
-        "",
-        "## 六、三层验收状态（明确区分）",
+        "## 九、三层验收状态（明确区分）",
         "",
         "| 验收层级 | 状态 | 说明 |",
         "| :--- | :--- | :--- |",
-        f"| 1. 静态语法与一致性校验 | {'✅ 已通过' if not rep.errors else '❌ 失败'} | 由 `scripts/generate_ai_rules.py --check` 与 `scripts/validate_rules.py` 实跑验证 |",
-        "| 2. 客户端实际加载校验 | ⏳ 待真机验证 | 尚未在 Quantumult X / Shadowrocket / Loon / Clash Mi / Clash Verge 实机导入加载 |",
-        "| 3. 真实业务访问验证 | ⏳ 待真机验证 | 尚未登录真实账号执行端到端业务请求（不代用户进行账号授权） |",
+        f"| 1. 静态语法、正反例与 DNS 一致性校验 | {'✅ 已通过' if not rep.errors else '❌ 失败'} | 由 `generate_ai_rules.py --check` 与 `validate_rules.py` 实跑验证 |",
+        "| 2. Mihomo 官方内核加载与分支远程 HTTP 校验 | ⏳ 待推送测试分支触发 CI（或本机安装 Mihomo 复跑） | 已写入 `.github/workflows/ci.yml`（使用脱敏占位节点，无真实订阅） |",
+        "| 3. 客户端真机加载与真实业务访问验证 | ⏳ 待真机验证 | 尚未在 QX / Shadowrocket / Loon / Clash Mi / Clash Verge 实机导入或登录真实账号 |",
         "",
         "### 待真机逐项验收清单",
         "",
         "1. ChatGPT Web / Desktop / Codex CLI / OpenAI API 登录、对话、图片上传、实时语音（LiveKit）。",
         "2. Claude Web / Claude Code / Anthropic API / MCP Apps 动态 iframe 渲染（`*.claudemcpcontent.com`）。",
         "3. Gemini Web / Google AI Studio / Gemini API / Vertex AI 区域端点。",
-        "4. Google Antigravity IDE / AGY CLI / Agent 通信。",
+        "4. Google Antigravity IDE / AGY CLI / Agent 通信（含 `daily-cloudcode-pa.googleapis.com`）。",
         "5. Google Flow / Veo / Nano Banana / Labs 创作与媒体生成。",
         "6. Google Colab 网页端、Colab MCP、Colab CLI 运行时创建与输出预览。",
         "7. GitHub Copilot 代码补全、Chat 及附件上传。",
         "8. OpenRouter / Perplexity / ElevenLabs（含 WSS）/ Runway / Replicate（含媒体输出）。",
         "9. DeepSeek / Kimi / 通义千问 / MiniMax / 豆包 / 智谱 国内直连速度与 DNS 解析。",
         "10. TikTok 浏览、直播与 TikTok Shop 链接加载；交易所与微信直连无回归。",
-        "11. 推送 `main` 后在 QX 与 Loon 中更新远程订阅，确认 6 个 `rules/*/ai-*.list` 拉取正常。",
+        "11. 实机验证 QX 中 `[filter_remote]` 与 `[filter_local]` 的实际命中顺序（可在本地临时放一条测试规则验证）。",
+        "12. 推送 `main` 后在 QX 与 Loon 中同步重新导入主配置并更新远程订阅，确认 6 个 `rules/*/ai-*.list` 拉取正常。",
         "",
     ])
     report_path.parent.mkdir(parents=True, exist_ok=True)
@@ -924,6 +1381,8 @@ def generate_report(ssot: dict, report_path: Path, rep: Reporter) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Validate ming-box AI & TikTok rules across 4 clients")
     parser.add_argument("--report", type=Path, help="Write Markdown audit report to path")
+    parser.add_argument("--baseline-ref", default=DEFAULT_BASELINE_REF, help="Git ref for non-regression diff")
+    parser.add_argument("--check-remote-mrs", action="store_true", help="Fetch MetaCubeX geosite .list files to verify remote-inherited DNS & overlap")
     args = parser.parse_args()
 
     rep = Reporter()
@@ -933,12 +1392,13 @@ def main() -> int:
     check_shadowing([(rt, val, cat) for (rt, val), cat in ssot_seen.items()], "SSOT", rep)
     check_generator_determinism(rep)
     check_encoding_and_eol(rep)
-    check_exchange_unchanged(rep)
+    check_secret_hygiene(rep)
+    check_exchange_unchanged(args.baseline_ref, rep)
 
-    qx_ai, qx_tk, _ = check_qx_files(ssot, rep)
-    loon_ai, loon_tk = check_loon_files(ssot, rep)
-    sr_ai, sr_tk = check_sr_files(ssot, rep)
-    clash_ai, clash_tk = check_clash_files(ssot, rep)
+    qx_ai, qx_tk, qx_ordered = check_qx_files(ssot, args.baseline_ref, rep)
+    loon_ai, loon_tk, loon_ordered = check_loon_files(ssot, args.baseline_ref, rep)
+    sr_ai, sr_tk, sr_ordered = check_sr_files(ssot, args.baseline_ref, rep)
+    clash_ai, clash_tk, clash_ordered, clash_data = check_clash_files(ssot, args.baseline_ref, rep)
 
     check_parity_and_conflicts(
         ssot,
@@ -950,8 +1410,17 @@ def main() -> int:
         rep,
     )
 
+    test_rows = check_routing_test_cases(
+        ssot,
+        {"qx": qx_ordered, "loon": loon_ordered, "sr": sr_ordered, "clash": clash_ordered},
+        rep,
+    )
+
+    remote_sets = fetch_metacubex_sets(rep) if args.check_remote_mrs else None
+    dns_summary = check_clash_dns_coverage(ssot, clash_data, remote_sets, rep)
+
     if args.report:
-        generate_report(ssot, args.report, rep)
+        generate_report(ssot, args.baseline_ref, args.report, dns_summary, test_rows, remote_sets is not None, rep)
         rep.note(f"Report written to {args.report}")
 
     for n in rep.notes:

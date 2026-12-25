@@ -11,7 +11,7 @@ host-suffix, chat.com, 🤖 OpenAI
 host-suffix, oaiusercontent.com, 🤖 OpenAI
 host-suffix, oaistatic.com, 🤖 OpenAI
 host-suffix, oaistatsig.com, 🤖 OpenAI
-host-suffix, openaimerge.com, 🤖 OpenAI
+host, cdn.openaimerge.com, 🤖 OpenAI
 host-suffix, chatgpt.livekit.cloud, 🤖 OpenAI
 host-suffix, host.livekit.cloud, 🤖 OpenAI
 host-suffix, turn.livekit.cloud, 🤖 OpenAI

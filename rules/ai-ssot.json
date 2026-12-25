@@ -145,10 +145,10 @@
       { "type": "DOMAIN-SUFFIX", "value": "oaiusercontent.com", "no_resolve": false, "dns_mode": "overseas", "status": "existing", "product": "ChatGPT / OpenAI", "source": "ming-box 基线 + OpenAI 官方防火墙文档", "purpose": "ChatGPT 文件上传、图片及用户内容域", "confidence": "高" },
       { "type": "DOMAIN-SUFFIX", "value": "oaistatic.com", "no_resolve": false, "dns_mode": "overseas", "status": "existing", "product": "ChatGPT / OpenAI", "source": "ming-box 基线 + OpenAI 官方防火墙文档", "purpose": "ChatGPT 前端静态资源域", "confidence": "高" },
       { "type": "DOMAIN-SUFFIX", "value": "oaistatsig.com", "no_resolve": false, "dns_mode": "overseas", "status": "added", "product": "ChatGPT / Codex Desktop", "source": "OpenAI 官方防火墙文档 + MetaCubeX openai.list + Google DoH", "purpose": "OpenAI 第一方 Statsig 遥测与特性开关域（替代通用 statsigapi.net）", "confidence": "高" },
-      { "type": "DOMAIN-SUFFIX", "value": "openaimerge.com", "no_resolve": false, "dns_mode": "overseas", "status": "added", "product": "OpenAI / ChatGPT", "source": "MetaCubeX openai.list + Google DoH (cdn.openaimerge.com)", "purpose": "OpenAI 静态/合并资源域名（覆盖 cdn.openaimerge.com）", "confidence": "中" },
+      { "type": "DOMAIN", "value": "cdn.openaimerge.com", "no_resolve": false, "dns_mode": "overseas", "status": "added", "product": "OpenAI / ChatGPT CDN", "source": "OpenAI 官方企业防火墙白名单文档 + Google DoH", "purpose": "OpenAI 官方允许列表明确列出的静态/合并资源 CDN 子域（按最小范围原则仅保留精确子域，不扩大至整个 openaimerge.com 父后缀）", "confidence": "高" },
       { "type": "DOMAIN-SUFFIX", "value": "chatgpt.livekit.cloud", "no_resolve": false, "dns_mode": "overseas", "status": "migrated_bm7", "product": "ChatGPT 实时语音", "source": "blackmatrix7 OpenAI.list 迁移 + MetaCubeX openai.list + Google DoH", "purpose": "ChatGPT LiveKit 语音通话 WebRTC/WSS 服务域", "confidence": "高" },
-      { "type": "DOMAIN-SUFFIX", "value": "host.livekit.cloud", "no_resolve": false, "dns_mode": "overseas", "status": "migrated_bm7", "product": "ChatGPT 实时语音", "source": "blackmatrix7 OpenAI.list 迁移 + MetaCubeX openai.list + Google DoH", "purpose": "LiveKit 托管信令域名（停用 bm7 前迁移保留语音功能）", "confidence": "中" },
-      { "type": "DOMAIN-SUFFIX", "value": "turn.livekit.cloud", "no_resolve": false, "dns_mode": "overseas", "status": "migrated_bm7", "product": "ChatGPT 实时语音", "source": "blackmatrix7 OpenAI.list 迁移 + MetaCubeX openai.list + Google DoH", "purpose": "LiveKit TURN 中继域名（保障实时语音连通）", "confidence": "中" },
+      { "type": "DOMAIN-SUFFIX", "value": "host.livekit.cloud", "no_resolve": false, "dns_mode": "overseas", "status": "migrated_bm7", "product": "ChatGPT 实时语音", "source": "OpenAI×LiveKit Cloud 官方合作架构 + bm7 OpenAI.list + MetaCubeX openai.list + Google DoH", "purpose": "LiveKit Cloud 托管信令域（承载 ChatGPT Advanced Voice/Realtime 实时语音信令；共享基础设施，详见边界说明）", "confidence": "中" },
+      { "type": "DOMAIN-SUFFIX", "value": "turn.livekit.cloud", "no_resolve": false, "dns_mode": "overseas", "status": "migrated_bm7", "product": "ChatGPT 实时语音", "source": "OpenAI×LiveKit Cloud 官方合作架构 + bm7 OpenAI.list + MetaCubeX openai.list + Google DoH", "purpose": "LiveKit Cloud TURN 中继域（保障 ChatGPT 实时语音连通；共享基础设施，详见边界说明）", "confidence": "中" },
       { "type": "DOMAIN", "value": "openaiapi-site.azureedge.net", "no_resolve": false, "dns_mode": "overseas", "status": "existing", "product": "OpenAI CDN", "source": "ming-box 基线 + MetaCubeX openai.list", "purpose": "OpenAI 专属 Azure Edge CDN", "confidence": "高" },
       { "type": "DOMAIN", "value": "openaicomproductionae4b.blob.core.windows.net", "no_resolve": false, "dns_mode": "overseas", "status": "existing", "product": "OpenAI Storage", "source": "ming-box 基线 + MetaCubeX openai.list", "purpose": "OpenAI 专属 Azure Blob 存储域", "confidence": "高" },
       { "type": "DOMAIN", "value": "production-openaicom-storage.azureedge.net", "no_resolve": false, "dns_mode": "overseas", "status": "existing", "product": "OpenAI Storage CDN", "source": "ming-box 基线 + MetaCubeX openai.list", "purpose": "OpenAI 专属生产存储 CDN", "confidence": "高" },
@@ -169,7 +169,7 @@
       { "type": "DOMAIN-SUFFIX", "value": "makersuite.google.com", "no_resolve": false, "dns_mode": "overseas", "status": "existing", "product": "Google AI Studio", "source": "ming-box 基线 + bm7 BardAI.list", "purpose": "Google AI Studio 旧域名兼容", "confidence": "高" },
       { "type": "DOMAIN-SUFFIX", "value": "generativelanguage.googleapis.com", "no_resolve": false, "dns_mode": "overseas", "status": "existing", "product": "Gemini API", "source": "ming-box 基线 + MetaCubeX category-ai-!cn", "purpose": "Gemini REST/gRPC API 主端点", "confidence": "高" },
       { "type": "DOMAIN-SUFFIX", "value": "aiplatform.googleapis.com", "no_resolve": false, "dns_mode": "overseas", "status": "added", "product": "Vertex AI / Gemini API", "source": "Google Antigravity / Vertex 官方文档 + Google DoH", "purpose": "Vertex AI / Gemini 全局 API 端点", "confidence": "高" },
-      { "type": "DOMAIN-KEYWORD", "value": "-aiplatform.googleapis.com", "no_resolve": false, "dns_mode": "none", "status": "added", "product": "Vertex AI / Gemini API", "source": "Google Cloud Vertex AI 区域端点命名规范", "purpose": "精确匹配 us-central1-aiplatform.googleapis.com 等区域端点（不与全局域重叠）", "confidence": "高" },
+      { "type": "DOMAIN-KEYWORD", "value": "-aiplatform.googleapis.com", "no_resolve": false, "dns_mode": "none", "status": "added", "product": "Vertex AI / Gemini API", "source": "Google Cloud Vertex AI 区域端点命名规范", "purpose": "关键词子串匹配：补齐 DOMAIN-SUFFIX 因连字符无法匹配的 Vertex AI 区域端点（如 us-central1-aiplatform.googleapis.com）；属子串匹配而非精确匹配，存在理论子串边界", "confidence": "高" },
       { "type": "DOMAIN-SUFFIX", "value": "deepmind.com", "no_resolve": false, "dns_mode": "overseas", "status": "existing", "product": "Google DeepMind", "source": "ming-box 基线 + bm7 BardAI.list", "purpose": "DeepMind 官方主域", "confidence": "高" },
       { "type": "DOMAIN-SUFFIX", "value": "deepmind.google", "no_resolve": false, "dns_mode": "overseas", "status": "existing", "product": "Google DeepMind", "source": "ming-box 基线 + bm7 BardAI.list", "purpose": "DeepMind Google 官方域", "confidence": "高" },
       { "type": "DOMAIN-SUFFIX", "value": "notebooklm.google.com", "no_resolve": false, "dns_mode": "overseas", "status": "existing", "product": "NotebookLM", "source": "ming-box 基线 + MetaCubeX category-ai-!cn", "purpose": "NotebookLM 网页端", "confidence": "高" },
@@ -192,7 +192,7 @@
       { "type": "DOMAIN", "value": "antigravity-pa.googleapis.com", "no_resolve": false, "dns_mode": "overseas", "status": "added", "product": "Google Antigravity", "source": "MetaCubeX category-ai-!cn + Google DoH", "purpose": "Antigravity PA 后端服务（IDE/AGY CLI/Agent）", "confidence": "高" },
       { "type": "DOMAIN", "value": "antigravity.static.usercontent.goog", "no_resolve": false, "dns_mode": "overseas", "status": "added", "product": "Google Antigravity", "source": "MetaCubeX category-ai-!cn + Google DoH", "purpose": "Antigravity 静态用户内容沙箱域", "confidence": "高" },
       { "type": "DOMAIN", "value": "cloudcode-pa.googleapis.com", "no_resolve": false, "dns_mode": "overseas", "status": "added", "product": "Antigravity / Cloud Code", "source": "Google Antigravity 官方防火墙说明 + Google DoH", "purpose": "Cloud Code / Agent 编排核心 API", "confidence": "高" },
-      { "type": "DOMAIN", "value": "daily-cloudcode-pa.googleapis.com", "no_resolve": false, "dns_mode": "overseas", "status": "added", "product": "Antigravity / Cloud Code", "source": "Google Antigravity 官方防火墙说明 + Google DoH", "purpose": "Antigravity 常用生产后端 API（不含 sandbox/autopush）", "confidence": "高" },
+      { "type": "DOMAIN", "value": "daily-cloudcode-pa.googleapis.com", "no_resolve": false, "dns_mode": "overseas", "status": "added", "product": "Antigravity / Cloud Code", "source": "Google Antigravity / Cloud Code / Gemini Code Assist 官方企业防火墙网络说明 + Google DoH", "purpose": "桌面端/CLI 登录与 Agent 通信必需的生产后端端点（与 cloudcode-pa.googleapis.com、aicode.googleapis.com 并列；sandbox/autopush 测试域已排除）", "confidence": "高" },
       { "type": "DOMAIN", "value": "cloudaicompanion.googleapis.com", "no_resolve": false, "dns_mode": "overseas", "status": "added", "product": "Antigravity / Gemini Code Assist", "source": "Google Cloud 官方文档 + Google DoH", "purpose": "Gemini Code Assist 后端接口", "confidence": "高" },
       { "type": "DOMAIN", "value": "aicode.googleapis.com", "no_resolve": false, "dns_mode": "overseas", "status": "added", "product": "Antigravity / AI Code", "source": "Google Antigravity 官方防火墙说明 + Google DoH", "purpose": "Google AI 代码助手 API 端点", "confidence": "高" },
       { "type": "DOMAIN", "value": "businessaicode.googleapis.com", "no_resolve": false, "dns_mode": "overseas", "status": "added", "product": "Antigravity / Business AI Code", "source": "yeahwu 线索核验 + Google DoH", "purpose": "企业版 AI 代码助手 API 端点", "confidence": "中" },
@@ -224,7 +224,7 @@
       { "type": "DOMAIN", "value": "copilot-telemetry.githubusercontent.com", "no_resolve": false, "dns_mode": "overseas", "status": "existing", "product": "GitHub Copilot", "source": "ming-box 基线 + MetaCubeX category-ai-!cn", "purpose": "GitHub Copilot 遥测端点（注意：不加入 antiAD-V4 以免误拦）", "confidence": "高" },
       { "type": "DOMAIN", "value": "copilot-telemetry-service.githubusercontent.com", "no_resolve": false, "dns_mode": "overseas", "status": "added", "product": "GitHub Copilot", "source": "MetaCubeX category-ai-!cn + Google DoH", "purpose": "GitHub Copilot 新版遥测服务子域", "confidence": "高" },
       { "type": "DOMAIN", "value": "copilotprodattachments.blob.core.windows.net", "no_resolve": false, "dns_mode": "overseas", "status": "added", "product": "GitHub Copilot", "source": "MetaCubeX category-ai-!cn + Google DoH", "purpose": "Copilot 对话附件 Azure Blob 存储域", "confidence": "高" },
-      { "type": "DOMAIN", "value": "default.exp-tas.com", "no_resolve": false, "dns_mode": "overseas", "status": "existing", "product": "GitHub Copilot", "source": "ming-box 基线", "purpose": "VS Code / Copilot 特性实验分配服务", "confidence": "中" }
+      { "type": "DOMAIN", "value": "default.exp-tas.com", "no_resolve": false, "dns_mode": "overseas", "status": "existing", "product": "GitHub Copilot / VS Code", "source": "Microsoft 官方 Visual Studio Code Network Connections 文档 + ming-box 基线 0c323cd", "purpose": "VS Code Experiment Service（/vscode/ab 特性开关与灰度分配）；偏实验/遥测用途，关闭遥测用户可按需移除", "confidence": "中" }
     ],
     "other_ai": [
       { "type": "DOMAIN-SUFFIX", "value": "openrouter.ai", "no_resolve": false, "dns_mode": "overseas", "status": "added", "product": "OpenRouter", "source": "OpenRouter 官方 + MetaCubeX category-ai-!cn + Google DoH", "purpose": "OpenRouter 网页与 API 网关 (openrouter.ai/api/v1)", "confidence": "高" },
@@ -294,6 +294,43 @@
     { "value": "tiktokglobalshop.com", "source": "TikTok Shop 官方 + Google DoH", "purpose": "TikTok Shop 全球电商域名" },
     { "value": "byteicdn.com", "source": "字节海外 CDN + Google DoH (Akamai NS)", "purpose": "TikTok 国际静态资源 Akamai CDN" },
     { "value": "tik-tok.com", "source": "TikTok 官方历史/跳转域 + Google DoH", "purpose": "TikTok 备用/跳转域名" }
+  ],
+  "borderline_retention_notes": [
+    {
+      "rule": "DOMAIN,cdn.openaimerge.com",
+      "category": "openai",
+      "decision": "已收窄为精确主机规则",
+      "source": "OpenAI 官方企业防火墙白名单文档（仅列出 cdn.openaimerge.com）+ Google DoH",
+      "rationale": "原规则使用 DOMAIN-SUFFIX,openaimerge.com 覆盖整个父后缀；按最小范围原则收窄为精确 DOMAIN,cdn.openaimerge.com，避免未来其他未核实子域被扩大代理。"
+    },
+    {
+      "rule": "DOMAIN-KEYWORD,-aiplatform.googleapis.com",
+      "category": "gemini",
+      "decision": "保留（注明为关键词子串匹配）",
+      "source": "Google Cloud Vertex AI 区域端点命名规范（如 us-central1-aiplatform.googleapis.com）",
+      "rationale": "DOMAIN-SUFFIX 仅匹配点号边界，无法覆盖带连字符的 <region>-aiplatform.googleapis.com；该条属关键词子串匹配而非精确匹配。已知理论边界：x-aiplatform.googleapis.com.evil.com 也会命中（无真实业务影响）。Clash DNS 中禁止使用 *-aiplatform.googleapis.com（Mihomo ValidAndSplitDomain 拒绝段内部分通配符），区域端点 DNS 由 rule-set:google（含 +.googleapis.com）远程继承覆盖。"
+    },
+    {
+      "rule": "DOMAIN-SUFFIX,host.livekit.cloud / turn.livekit.cloud",
+      "category": "openai",
+      "decision": "保留（标注共享基础设施边界）",
+      "source": "OpenAI×LiveKit Cloud 官方合作架构（ChatGPT Advanced Voice/Realtime）+ blackmatrix7 OpenAI.list + MetaCubeX openai.list",
+      "rationale": "停用 blackmatrix7 后防止 ChatGPT 实时语音信令/TURN 中继中断。注意二者为 LiveKit Cloud 共享域名，若其他海外 App 也使用 LiveKit 语音，会随 OpenAI 节点代理；不影响国内直连主流量，异常时可单独移除。"
+    },
+    {
+      "rule": "DOMAIN,default.exp-tas.com",
+      "category": "copilot",
+      "decision": "保留（兼容基线与灰度特性）",
+      "source": "Microsoft 官方 Visual Studio Code Network Connections 文档 + ming-box 基线 0c323cd",
+      "rationale": "用于 VS Code Experiment Service（/vscode/ab 实验特性与灰度分配），与 Copilot 特性开关相关；偏遥测/实验用途，如关闭遥测可按需单独移除。"
+    },
+    {
+      "rule": "DOMAIN,daily-cloudcode-pa.googleapis.com",
+      "category": "antigravity",
+      "decision": "保留（官方必需生产端点）",
+      "source": "Google Antigravity / Cloud Code / Gemini Code Assist 官方企业防火墙网络说明",
+      "rationale": "虽含 daily 命名，但官方明确将其与 cloudcode-pa.googleapis.com、aicode.googleapis.com 并列为桌面端/CLI 登录与 Agent 通信必需的出站 HTTPS 端点；真正的测试/沙箱域（daily-cloudcode-pa.sandbox.googleapis.com、autopush-cloudcode-pa.sandbox.googleapis.com）已列入 forbidden_patterns 排除。"
+    }
   ],
   "local_removed_items": [
     { "rule": "DOMAIN-SUFFIX,sora.com", "old_group": "OpenAI", "reason": "OpenAI 已于 2026-04-26 停运 Sora 独立消费端，2026-09-24 停运 Sora API，移除过期条目" },

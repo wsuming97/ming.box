@@ -244,8 +244,8 @@ def build_qx_remote_cn_ai_line(ssot: dict) -> str:
 
 def build_qx_local_ai_block(ssot: dict) -> str:
     lines = [
-        "; ──────── ② AI 服务（本地兜底，由 rules/ai-ssot.json 自动生成）────────",
-        "; 注：推送 GitHub 后优先命中 [filter_remote] 自托管规则；推送前/离线时由此本地块兜底",
+        "; ──────── ② AI 服务（本地内联同步块，由 rules/ai-ssot.json 自动生成）────────",
+        "; 注：本地内联同步块（与 [filter_remote] 自托管规则由 rules/ai-ssot.json 同源生成；远程失效或不同步更新时的优先级与残留边界详见 docs/ai-rules-audit-report.md）",
         "; BEGIN GENERATED AI RULES",
     ]
     for cat in GROUP_ORDER:
@@ -313,7 +313,7 @@ def update_quantumultx(text: str, ssot: dict, tiktok_domains: List[str]) -> str:
     if "; BEGIN GENERATED AI RULES" in text:
         text = replace_block(
             text,
-            r"; ──────── ② AI 服务（本地兜底.*?;\s*END GENERATED AI RULES",
+            r"; ──────── ② AI 服务（本地(?:兜底|内联同步块).*?;\s*END GENERATED AI RULES",
             local_ai_new,
             "QX local AI block",
         )
@@ -645,22 +645,31 @@ def build_clash_tiktok_block(domains: List[str]) -> str:
 
 def update_clash(text: str, ssot: dict, tiktok_domains: List[str]) -> str:
     text = text.replace("\r\n", "\n")
-    # 1. DNS nameserver-policy AI block
+    # 1. DNS nameserver-policy AI block: place FIRST inside nameserver-policy so explicit
+    #    domestic/overseas AI entries always outrank rule-set:cn-domains / category-ai-!cn
+    #    (Mihomo evaluates nameserver-policy top-to-bottom, first match wins).
     dns_ai_new = build_clash_dns_ai_block(ssot)
     if "# BEGIN GENERATED AI DNS POLICY" in text:
-        text = replace_block(
+        # Remove existing AI DNS block wherever it currently sits
+        text = re.sub(
+            r"\n    # BEGIN GENERATED AI DNS POLICY.*?    # END GENERATED AI DNS POLICY",
+            "",
             text,
-            r"    # BEGIN GENERATED AI DNS POLICY.*?    # END GENERATED AI DNS POLICY",
-            dns_ai_new,
-            "Clash DNS AI block",
+            count=1,
+            flags=re.DOTALL,
         )
     else:
-        text = replace_block(
+        text = re.sub(
+            r"\n    # ====== AI 域名强制走海外 DNS（防污染，最高优先级）======.*?(?=\n    # ====== 社交与流媒体域名强制走海外 DNS)",
+            "",
             text,
-            r"    # ====== AI 域名强制走海外 DNS（防污染，最高优先级）======.*?(?=\n    # ====== 社交与流媒体域名强制走海外 DNS)",
-            dns_ai_new,
-            "Clash initial DNS AI block",
+            count=1,
+            flags=re.DOTALL,
         )
+    anchor_nsp = "  nameserver-policy:\n"
+    if anchor_nsp not in text:
+        raise RuntimeError("Clash nameserver-policy anchor not found")
+    text = text.replace(anchor_nsp, anchor_nsp + dns_ai_new + "\n", 1)
 
     # 2. Ensure extra TikTok domains are in the social/streaming DNS policy line
     extra_tk_keys = [f"+.{x['value']}" for x in ssot.get("tiktok_extra_domains", [])]

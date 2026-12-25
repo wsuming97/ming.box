@@ -143,6 +143,7 @@ Claude / Gemini / OpenAI / Copilot 独立分流，防 DNS 泄露，按地区自�
 | **Shadowrocket**（小火箭） | `https://raw.githubusercontent.com/wsuming97/ming.box/main/shadowrocket-ai.conf` | 配置 → + → 粘贴链接 → 下载 → 使用配置 |
 | **Quantumult X**（圈X） | `https://raw.githubusercontent.com/wsuming97/ming.box/main/quantumultx-ai.conf` | ⚙️ → 配置文件 → 下载 → 粘贴链接 |
 | **Loon** | `https://raw.githubusercontent.com/wsuming97/ming.box/main/loon-ai.conf` | 配置 → 从URL下载 → 粘贴链接 |
+| **Clash / Mihomo**（Clash Mi / Verge） | `https://raw.githubusercontent.com/wsuming97/ming.box/main/clash-ai.yaml` | 导入模板 → 将 `proxy-providers.sub1.url` 替换为你的订阅链接 |
 
 > ⚠️ 导入后需要**重新添加你的节点订阅**，配置文件不包含节点信息。
 
@@ -152,13 +153,14 @@ Claude / Gemini / OpenAI / Copilot 独立分流，防 DNS 泄露，按地区自�
 
 | 策略组 | 覆盖服务 | 建议节点 |
 |--------|---------|---------|
-| 🧠 Claude | claude.ai / anthropic.com / claudeusercontent.com 等 | 美国 |
-| 💎 Gemini | gemini.google.com / aistudio / deepmind / notebooklm 等 | 日本 / 美国 |
-| 🤖 OpenAI | chatgpt.com / openai.com / sora.com / Azure CDN 等 | 日本 / 美国（封 HK） |
-| 🛠 Copilot | githubcopilot.com / copilot.microsoft.com 等 | 美国 |
-| 🔮 OtherAI | Cursor / Perplexity / Grok / Midjourney / Mistral / HuggingFace 等 | 美国 / 日本 |
+| 🧠 Claude | claude.ai / anthropic.com / claude.app / claudemcpcontent.com / 官方 IP 段 | 美国 |
+| 💎 Gemini | Gemini / AI Studio / Vertex AI / Antigravity / Flow / Veo / Nano Banana / Colab | 日本 / 美国 |
+| 🤖 OpenAI | ChatGPT / Codex / API / LiveKit 语音 / `cdn.openaimerge.com` | 日本 / 美国（封 HK） |
+| 🛠 Copilot | githubcopilot.com / copilot.microsoft.com / copilot.cloud.microsoft 等 | 美国 |
+| 🔮 OtherAI | OpenRouter / Perplexity / ElevenLabs / Runway / Replicate / Cursor / Grok / Meta AI 等 | 美国 / 日本 |
+| DIRECT / 🔒 国内服务 | DeepSeek / Kimi / Moonshot / MiniMax / 通义千问 / 豆包 / 百川 / 智谱 | 国内直连 |
 
-总计覆盖 **51 条 AI 域名**。
+统一 AI 规则源（SSOT）总计覆盖 **147 条唯一规则**（海外 AI **136** 条 + 国产 AI 直连 **11** 条），**9 个逻辑分组**全部复用现有前端策略组，不增加额外节点选择组。
 
 **🛡 DNS 防泄露** — 禁用系统 DNS + DoH 加密 + AI 域名走海外 DNS + IPv6 关闭 + WebRTC 拦截
 
@@ -179,6 +181,60 @@ Claude / Gemini / OpenAI / Copilot 独立分流，防 DNS 泄露，按地区自�
 - DNS 泄露：[ip.net.coffee/dns](https://ip.net.coffee/dns/)
 - IP 泄露：[ipleak.net](https://ipleak.net/)
 - WebRTC：[browserleaks.com/webrtc](https://browserleaks.com/webrtc)
+
+### 🔧 统一 AI 规则源（SSOT）与长期维护指南
+
+> **维护铁律**：后续增加、修改或删除 AI 域名时，**原则上只修改 `rules/ai-ssot.json`**，禁止直接手工编辑四端主配置中的 `BEGIN GENERATED ...` / `END GENERATED ...` 区块以及 `rules/{qx,list,clash}/` 生成产物。
+
+#### 核心文件位置
+
+- **单一规则源**：`rules/ai-ssot.json`
+- **确定性生成器**：`scripts/generate_ai_rules.py`
+- **自动化校验脚本**：`scripts/validate_rules.py`
+- **审计与边界说明报告**：`docs/ai-rules-audit-report.md`
+- **GitHub Actions CI**：`.github/workflows/ci.yml`（支持 `main` push / PR / `workflow_dispatch`，含 Mihomo 官方内核加载与反例测试）
+
+#### 9 个逻辑分组与四端对应关系
+
+| SSOT 逻辑分组 | Quantumult X 策略组 | Shadowrocket 策略组 | Loon 策略组 | Clash 策略组 | 生成文件（`qx` / `list`） |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `claude` | `🧠 Claude` | `Claude` | `🧠 Claude` | `🤖 AI 服务` | `ai-claude.list` |
+| `openai` | `🤖 OpenAI` | `OpenAI` | `🤖 OpenAI` | `🤖 AI 服务` | `ai-openai.list` |
+| `gemini` | `💎 Gemini` | `Gemini` | `💎 Gemini` | `🤖 AI 服务` | `ai-gemini.list` |
+| `antigravity` | `💎 Gemini` | `Gemini` | `💎 Gemini` | `🤖 AI 服务` | `ai-gemini.list` |
+| `google_creative` | `💎 Gemini` | `Gemini` | `💎 Gemini` | `🤖 AI 服务` | `ai-gemini.list` |
+| `google_colab` | `💎 Gemini` | `Gemini` | `💎 Gemini` | `🤖 AI 服务` | `ai-gemini.list` |
+| `copilot` | `🛠 Copilot` | `Copilot` | `🛠 Copilot` | `🤖 AI 服务` | `ai-copilot.list` |
+| `other_ai` | `🔮 OtherAI` | `OtherAI` | `🔮 OtherAI` | `🤖 AI 服务` | `ai-other.list` |
+| `domestic_ai` | `DIRECT` | `DIRECT` | `DIRECT` | `🔒 国内服务` | `ai-cn.list` |
+
+> Clash/Mihomo 另有汇总文件 `rules/clash/ai-overseas.yaml` 与 `rules/clash/ai-cn.yaml`（`classical` 格式），并自动同步 `clash-ai.yaml` 中 `dns.nameserver-policy` 的显式海外/国内 DoH 条目（前置在所有 `rule-set:*` 之前）。
+
+#### 增加 / 删除域名标准流程
+
+1. 编辑 `rules/ai-ssot.json` 中对应分组（每条规则须填写 `type`、`value`、`no_resolve`、`dns_mode`、`status`、`product`、`source`、`purpose`、`confidence`）。
+2. 执行确定性生成：
+   ```bash
+   python scripts/generate_ai_rules.py --write
+   ```
+3. 执行全量静态校验（含 `--check`、四端一致性、正反例、DNS 覆盖、非回归与泄露检查；可选加 `--check-remote-mrs` 核实 MetaCubeX 远程覆盖）：
+   ```bash
+   python scripts/validate_rules.py --check-remote-mrs --report docs/ai-rules-audit-report.md
+   ```
+4. 使用 `git diff` 核对变更仅落在预期 AI / TikTok / DNS 区域，交易所规则、MITM 与策略组零意外变更后提交。
+
+#### QX 与 Loon 本地/远程共存运维提示
+
+- Quantumult X 与 Loon 当前同时保留**同源本地内联块**和**自托管远程规则集**。
+- 修改或删除域名并合入 `main` 后，**不要只点「更新远程资源」**，请同时重新导入主配置并更新远程资源，避免旧本地条目覆盖或残留（详见 `docs/ai-rules-audit-report.md` 第六节）。
+
+#### 回退方式
+
+- 回退单个配置文件至 SSOT 改造前基线：
+  ```bash
+  git checkout backup/pre-ai-ssot -- quantumultx-ai.conf loon-ai.conf shadowrocket-ai.conf clash-ai.yaml
+  ```
+- 整体切回改造前基线分支：`git checkout main` 或 `git checkout backup/pre-ai-ssot`。
 
 ### 规则来源
 
