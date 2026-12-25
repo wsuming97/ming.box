@@ -121,6 +121,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       MIHOMO_VERSION: 'v1.19.36'
+      MIHOMO_SHA256: 'fd5dffb1d8b3a9428fc63b42dc31c7620165cb46a76e0fe313eb1d41ef4d0f69'
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -137,6 +138,7 @@ jobs:
         run: |
           set -euo pipefail
           curl -fsSL "https://github.com/MetaCubeX/mihomo/releases/download/${MIHOMO_VERSION}/mihomo-linux-amd64-compatible-${MIHOMO_VERSION}.gz" -o /tmp/mihomo.gz
+          echo "${MIHOMO_SHA256}  /tmp/mihomo.gz" | sha256sum -c -
           gunzip -f /tmp/mihomo.gz
           chmod +x /tmp/mihomo
           /tmp/mihomo -v
@@ -210,8 +212,21 @@ jobs:
           /tmp/mihomo -t -d "$WORK" -f "$WORK/clash-ci-test.yaml"
 
           echo "=== Negative test: Mihomo -t must reject partial wildcard *-aiplatform.googleapis.com ==="
-          if /tmp/mihomo -t -d "$WORK" -f "$WORK/clash-bad-wildcard.yaml"; then
+          set +e
+          NEG_OUT="$(/tmp/mihomo -t -d "$WORK" -f "$WORK/clash-bad-wildcard.yaml" 2>&1)"
+          NEG_RC=$?
+          set -e
+          printf '%s\n' "$NEG_OUT"
+          if [ "$NEG_RC" -eq 0 ]; then
             echo "ERROR: Mihomo unexpectedly accepted partial wildcard *-aiplatform.googleapis.com!" >&2
             exit 1
           fi
-          echo "Negative test passed: Mihomo rejected invalid partial wildcard."
+          if ! printf '%s\n' "$NEG_OUT" | grep -Fq '*-aiplatform.googleapis.com'; then
+            echo "ERROR: Mihomo exited $NEG_RC, but error output did not reference *-aiplatform.googleapis.com (possible unrelated error)." >&2
+            exit 1
+          fi
+          if ! printf '%s\n' "$NEG_OUT" | grep -Fq 'invalid domain' || ! printf '%s\n' "$NEG_OUT" | grep -Fq 'wildcard must occupy the entire label'; then
+            echo "ERROR: Mihomo exited $NEG_RC, but error output did not match ValidAndSplitDomain partial wildcard rejection!" >&2
+            exit 1
+          fi
+          echo "Negative test passed: Mihomo rejected invalid partial wildcard with expected ValidAndSplitDomain error (rc=$NEG_RC)."
